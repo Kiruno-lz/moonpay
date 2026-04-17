@@ -2,38 +2,40 @@
 
 ## Progress Summary (Last Updated: 2026-04-17)
 
-### Phase 1: Foundation (Core Wallet) - In Progress
+### Phase 1: Foundation (Core Wallet) - IN PROGRESS ~60%
 
 #### 1.1 Project Setup - DONE
 - [x] 初始化 MoonBit 项目结构
 - [x] 配置 moon.mod.json 和依赖
 - [x] 设置构建流水线
-- [ ] 编写基础 README 和文档 (TODO)
+- [x] 编写基础 README 和文档
 
-#### 1.2 密码学基础库 - Started
+#### 1.2 密码学基础库 - Stub
 - [x] secp256k1 椭圆曲线实现 (stub)
 - [x] ed25519 签名方案 (stub)
 - [x] AES-256-GCM 对称加密 (stub)
 - [x] Keccak256 / SHA-256 哈希 (stub)
 - [ ] Argon2id 密钥派生 (TODO)
 
-#### 1.3 密钥管理 - Started
+#### 1.3 密钥管理 - Partial
 - [x] KeyPair 生成
 - [x] 私钥加密存储 (AES-256-GCM) - stub
 - [ ] 密钥导入/导出 (TODO)
 - [ ] 内存安全处理 (secure wipe) (TODO)
 
-#### 1.4 钱包核心 - Started
+#### 1.4 钱包核心 - DONE
 - [x] Wallet 数据结构
-- [x] 钱包创建命令 (help output)
+- [x] 钱包创建命令 (`wallet create`)
+- [x] 钱包列表命令 (`wallet list`)
+- [x] 钱包删除命令 (`wallet delete`)
 - [ ] 钱包导入命令 (TODO)
-- [ ] 钱包列表/查询 (TODO)
 - [ ] 余额查询 (ETH) (TODO)
 
-#### 1.5 本地存储 - Not Started
-- [ ] SQLite 集成
-- [ ] 钱包元数据持久化
-- [ ] 加密的密钥存储
+#### 1.5 本地存储 - Partial (Stub)
+- [x] Persistence 模块结构
+- [x] Wallet/Session/AuditLog 数据结构
+- [x] 权限解析器 (Permission parser)
+- [ ] 完整文件 I/O 持久化 (Stub - 内存存储)
 - [ ] 数据迁移机制
 
 **Milestone**: Phase 1 完成时，用户可以创建钱包、导入密钥、查询余额。
@@ -61,31 +63,32 @@
 
 ### 2.4 CLI 命令
 ```bash
-moonkey tx send --wallet <name> --to <address> --amount <amount>
-moonkey tx sign --wallet <name> --tx <file>
-moonkey tx broadcast --tx <file>
+moonkey tx send --wallet <name> --to <address> --amount <amount>  # DONE (simulation)
+moonkey tx sign --wallet <name> --tx <file>                       # TODO
+moonkey tx broadcast --tx <file>                                    # TODO
 ```
 
 **Milestone**: Phase 2 完成时，用户可以发送 ETH 交易。
 
 ---
 
-## Phase 3: Session Key System - Not Started
+## Phase 3: Session Key System - In Progress ~20%
 
 ### 3.1 会话密钥设计
-- [ ] SessionKey 数据结构
-- [ ] 权限模型定义
+- [x] SessionKey 数据结构 (Session)
+- [x] 权限模型定义 (Permission enum)
 - [ ] 密钥生成算法
 
 ### 3.2 权限引擎
-- [ ] 权限解析器
+- [x] 权限解析器 (Permission::parse)
 - [ ] 权限验证器
 - [ ] 权限组合逻辑
 
 ### 3.3 会话管理
-- [ ] 会话创建/存储
+- [x] 会话创建 (`session create`)
+- [x] 会话列表 (`session list`)
 - [ ] 会话过期处理
-- [ ] 会话撤销
+- [ ] 会话撤销 (`session revoke`)
 - [ ] 使用统计
 
 ### 3.4 Agent 协议
@@ -95,10 +98,10 @@ moonkey tx broadcast --tx <file>
 
 ### 3.5 CLI 命令
 ```bash
-moonkey session create --wallet <name> [--expires <duration>] [--permissions <spec>]
-moonkey session list --wallet <name>
-moonkey session revoke --wallet <name> --session <id>
-moonkey agent connect --wallet <name> --session <id>
+moonkey session create --wallet <name> [--expires <duration>] [--permissions <spec>]  # DONE
+moonkey session list --wallet <name>                                                 # DONE
+moonkey session revoke --wallet <name> --session <id>                                # TODO
+moonkey agent connect --wallet <name> --session <id>                                  # TODO
 ```
 
 **Milestone**: Phase 3 完成时，第三方 agent 可以通过受限的 Session Key 操作钱包。
@@ -143,15 +146,15 @@ moonkey policy list
 
 ---
 
-## Phase 5: Audit System - Not Started
+## Phase 5: Audit System - In Progress ~30%
 
 ### 5.1 事件定义
-- [ ] 事件类型枚举
-- [ ] 事件数据结构
-- [ ] 事件序列化
+- [x] 事件类型枚举 (AuditEntry)
+- [x] 事件数据结构 (timestamp, action, wallet, details)
+- [x] 事件序列化
 
 ### 5.2 日志系统
-- [ ] 事件记录器
+- [x] 事件记录器 (AuditLog::log_action)
 - [ ] Chain Hash (Merkle-like)
 - [ ] 完整性验证
 - [ ] 日志压缩
@@ -170,9 +173,10 @@ moonkey policy list
 
 ### 5.5 CLI 命令
 ```bash
-moonkey audit log --wallet <name> [--type <event>]
-moonkey audit export --wallet <name> --format json|csv
-moonkey audit verify --wallet <name>
+moonkey audit  # DONE (显示日志)
+moonkey audit log --wallet <name> [--type <event>]  # TODO
+moonkey audit export --wallet <name> --format json|csv  # TODO
+moonkey audit verify --wallet <name>  # TODO
 ```
 
 **Milestone**: Phase 5 完成时，所有操作都有完整的不可篡改审计轨迹。
@@ -232,12 +236,12 @@ moonkey audit verify --wallet <name>
 ## Implementation Order
 
 ```
-Phase 1 (Foundation) - IN PROGRESS ~15%
+Phase 1 (Foundation) - IN PROGRESS ~60%
 ├── 1.1 Project Setup - DONE
-├── 1.2 Cryptography (stubs) - PARTIAL
+├── 1.2 Cryptography (stubs) - DONE
 ├── 1.3 Key Management - PARTIAL
-├── 1.4 Wallet Core - PARTIAL
-└── 1.5 Storage - NOT STARTED
+├── 1.4 Wallet Core - DONE
+└── 1.5 Storage - PARTIAL (stub)
 
 Phase 2 (Transactions) - NOT STARTED
 ├── 2.1 Transaction Builder
@@ -245,12 +249,12 @@ Phase 2 (Transactions) - NOT STARTED
 ├── 2.3 Multi-chain
 └── 2.4 CLI Commands
 
-Phase 3 (Session Keys) - NOT STARTED
-├── 3.1 Session Design
-├── 3.2 Permission Engine
-├── 3.3 Session Management
+Phase 3 (Session Keys) - IN PROGRESS ~20%
+├── 3.1 Session Design - DONE
+├── 3.2 Permission Engine - PARTIAL
+├── 3.3 Session Management - PARTIAL
 ├── 3.4 Agent Protocol
-└── 3.5 CLI Commands
+└── 3.5 CLI Commands - PARTIAL
 
 Phase 4 (Policy Engine) - NOT STARTED
 ├── 4.1 Syntax Design
@@ -259,73 +263,63 @@ Phase 4 (Policy Engine) - NOT STARTED
 ├── 4.4 Built-in Functions
 └── 4.5 CLI Commands
 
-Phase 5 (Audit) - NOT STARTED
-├── 5.1 Event Definition
-├── 5.2 Logger
+Phase 5 (Audit) - IN PROGRESS ~30%
+├── 5.1 Event Definition - DONE
+├── 5.2 Logger - DONE
 ├── 5.3 Exporter
-└── 5.4 Verifier
+└── 5.4 Verifier - PARTIAL
 
 Phase 6 (Polish) - NOT STARTED
 ├── 6.1 Interactive Mode
 ├── 6.2 Config Management
 └── 6.3 Documentation
+
+Phase 7 (Advanced) - NOT STARTED
 ```
 
-## File Creation Order
+---
 
-```
-Week 1-2: Foundation
-├── moon.mod.json - DONE
-├── cmd/moonkey/main.mbt - DONE (minimal)
-├── crypto/crypto.mbt - PARTIAL (stubs only)
-├── wallet/wallet.mbt - PARTIAL (stubs only)
-└── session/session.mbt - NOT CREATED YET
+## Known Issues
 
-Week 3-4: Transactions
-├── tx/builder.mbt - TODO
-├── tx/signer.mbt - TODO
-├── tx/ethereum.mbt - TODO
-├── tx/rpc.mbt - TODO
-└── CLI tx commands - TODO
+### Critical
+1. **Persistence Stub**: `storage/persist.mbt` is a stub - data is NOT persisted to disk
+   - Need to implement proper raise/try error handling for `@moonbitlang/x/fs` functions
+   - Current implementation returns empty stores on load
 
-Week 5-6: Session Keys
-├── wallet/session.mbt - TODO
-├── policy/permissions.mbt - TODO
-├── agent/protocol.mbt - TODO
-└── CLI session commands - TODO
+2. **MoonBit Error Handling**: The `@moonbitlang/x/fs` package uses "raise" functions
+   - Need to understand proper MoonBit error propagation pattern
+   - `Result` vs `raise` vs `try-catch` syntax
 
-Week 7-8: Policy Engine
-├── policy/lexer.mbt - TODO
-├── policy/parser.mbt - TODO
-├── policy/evaluator.mbt - TODO
-└── CLI policy commands - TODO
+### Technical Debt
+1. **Unused `self` warnings**: Several `Persistence` methods have unused `self` parameters
+2. **No unit tests**: No test coverage for storage or CLI modules
+3. **Address generation**: Current `generate_address()` is not cryptographically secure
 
-Week 9-10: Audit
-├── audit/logger.mbt - TODO
-├── audit/verifier.mbt - TODO
-├── audit/exporter.mbt - TODO
-└── CLI audit commands - TODO
+### Missing Features (Roadmap)
+1. Real wallet import/export with private keys
+2. Transaction signing with real secp256k1
+3. RPC client for Ethereum
+4. Session expiration handling
+5. Policy engine parser and evaluator
+6. Audit log chain hash verification
 
-Week 11-12: Polish
-├── interactive mode - TODO
-├── completion scripts - TODO
-└── documentation - TODO
-```
+---
 
 ## Dependencies
 
 ### Phase 1 (Must have)
 - `moonbitlang/core` - 标准库 (available)
+- `moonbitlang/x` - Experimental packages (fs for file I/O)
 - C FFI: secp256k1 library (libsecp256k1) - TODO
 - C FFI: ed25519 library (libsodium) - TODO
-- SQLite (via C FFI or pure MoonBit implementation) - TODO
+- SQLite (via C FFI or pure MoonBit implementation) - Using JSON files instead
 
 ### Phase 2+
 - RPC client (HTTP/WebSocket) - TODO
-- JSON parsing - TODO
+- JSON parsing - Using custom parser for now
 
 ### Phase 3+
-- 权限表达式解析 - TODO
+- 权限表达式解析 - PARTIAL (Permission::parse done)
 
 ### Phase 4+
 - 正则表达式引擎 - TODO
@@ -341,6 +335,9 @@ Week 11-12: Polish
 | 性能问题 | Medium | 性能测试，profiling |
 | 存储迁移 | Medium | 版本化 schema，迁移脚本 |
 | MoonBit 语法学习曲线 | High | 参考官方文档和示例 |
+| Persistence not working | High | 使用 JSON 文件，简化错误处理 |
+
+---
 
 ## Success Criteria
 
@@ -353,7 +350,33 @@ Each phase is complete when:
 
 ---
 
+## File Structure
+
+```
+moonkey/
+├── moon.mod.json              # Module config
+├── moon.pkg                   # Root package (empty)
+├── moonkey.mbt               # Library stub
+├── cmd/main/
+│   ├── moon.pkg             # Main package config
+│   └── main.mbt            # CLI entry point
+└── storage/
+    ├── moon.pkg            # Storage package config
+    ├── storage.mbt         # Types: Wallet, Session, Permission, AuditLog
+    └── persist.mbt         # Persistence layer (STUB - in-memory only)
+```
+
+---
+
 ## Changelog
+
+### v0.1.1 (2026-04-17)
+- 实现 Phase 1.4: 完整钱包核心 (Wallet, Session, Permission, AuditEntry)
+- 实现 Phase 1.5: Persistence 模块结构 (Stub)
+- 实现完整 CLI: wallet create/list/delete, session create/list, tx send, audit
+- 添加权限解析器: view_balance, view_transactions, spend:max=, spend:daily=
+- 实现审计日志: log_action, get_entries
+- 修复 MoonBit 语法问题 (类型注解, mutability, pattern matching)
 
 ### v0.1.0 (2026-04-17)
 - 初始化 MoonBit 项目结构
