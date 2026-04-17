@@ -2,7 +2,7 @@
 
 ## Progress Summary (Last Updated: 2026-04-17)
 
-### Overall Progress: ~40%
+### Overall Progress: ~42%
 
 ---
 
@@ -367,6 +367,14 @@ moonkey/
 
 ## Changelog (变更日志)
 
+### v0.1.10 (2026-04-17) - Test Coverage Improvement
+- **NEW**: Added 8 more comprehensive unit tests
+  - AgentContext edge cases (invalid amount, missing parameters)
+  - AgentResponse::is_success tests
+  - AuditLog get_entries and log_action tests
+  - persist.mbt helper tests (ends_with, find_char)
+- **Tests**: 47/47 passing
+
 ### v0.1.9 (2026-04-17) - Critical Bug Fixes
 - **FIXED**: Int overflow in string_to_int for large numbers
   - Changed return type from Int to Int64 to handle numbers > 2^31
@@ -465,7 +473,7 @@ moonkey/
 
 Each phase is complete when:
 1. ✅ 所有 CLI 命令可用
-2. ⚠️ 单元测试覆盖率 > 80% (当前 ~50%)
+2. ⚠️ 单元测试覆盖率 > 80% (当前 ~55%)
 3. ✅ `moon check` 无错误
-4. ✅ `moon test` 全部通过 (当前 39/39)
+4. ✅ `moon test` 全部通过 (当前 47/47)
 5. ❌ 安全审查通过 (Phase 1, 3) - 未进行

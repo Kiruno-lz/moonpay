@@ -865,3 +865,22 @@ test "uint64_to_string works" {
   assert_eq(uint64_to_string(123UL), "123")
   assert_eq(uint64_to_string(1000000UL), "1000000")
 }
+
+///|
+test "ends_with works" {
+  assert_true(ends_with("hello.txt", ".txt"))
+  assert_false(ends_with("hello.txt", ".csv"))
+  assert_true(ends_with("test", "st"))
+  assert_true(ends_with("test", "est"))
+  assert_true(ends_with("", ""))
+  assert_false(ends_with("test", "test123"))
+}
+
+///|
+test "find_char works" {
+  assert_eq(find_char("hello", 108), Some(2))
+  assert_eq(find_char("hello", 120), None)
+  assert_eq(find_char("", 97), None)
+  assert_eq(find_char("abc", 97), Some(0))
+  assert_eq(find_char("abc", 99), Some(2))
+}

@@ -997,3 +997,101 @@ test "AgentContext execute unknown method" {
     _ => assert_true(false)
   }
 }
+
+///|
+test "AgentContext execute send with invalid amount" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [SpendMax(1.0)],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let params : Map[String, String] = { "amount": "abc" }
+  let request = AgentRequest::new("s1", "send", params, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  match response {
+    Error(code, msg) => {
+      assert_eq(code, -32602)
+      assert_true(msg.contains("Invalid amount"))
+    }
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "AgentContext execute send missing amount" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [SpendMax(1.0)],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let params : Map[String, String] = {}
+  let request = AgentRequest::new("s1", "send", params, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  match response {
+    Error(code, msg) => {
+      assert_eq(code, -32602)
+      assert_true(msg.contains("Missing required parameter"))
+    }
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "AgentResponse is_success" {
+  let data : Map[String, String] = { "key": "value" }
+  let success = AgentResponse::Success(data)
+  assert_true(success.is_success())
+
+  let error = AgentResponse::Error(500, "server error")
+  assert_false(error.is_success())
+
+  let forbidden = AgentResponse::Forbidden("access denied")
+  assert_false(forbidden.is_success())
+
+  let unauthorized = AgentResponse::Unauthorized("not logged in")
+  assert_false(unauthorized.is_success())
+}
+
+///|
+test "AuditLog get_entries" {
+  let log = AuditLog::new()
+  log.log_action(1000UL, "test", Some("wallet1"), {})
+  let entries = log.get_entries()
+  assert_eq(entries.length(), 1)
+  assert_eq(entries[0].timestamp, 1000UL)
+}
+
+///|
+test "AuditLog log_action" {
+  let log = AuditLog::new()
+  log.log_action(1000UL, "test.action", Some("wallet1"), { "key": "value" })
+  let entries = log.get_entries()
+  assert_eq(entries.length(), 1)
+  match entries[0] {
+    {
+      timestamp: 1000UL,
+      action: "test.action",
+      wallet: Some("wallet1"),
+      details,
+    } =>
+      match details.get("key") {
+        Some(v) => assert_eq(v, "value")
+        None => assert_true(false)
+      }
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "AuditEntry with no wallet" {
+  let log = AuditLog::new()
+  log.log_action(1000UL, "system.start", None, {})
+  let entries = log.get_entries()
+  assert_eq(entries.length(), 1)
+}
