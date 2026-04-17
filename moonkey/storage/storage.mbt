@@ -634,7 +634,7 @@ pub struct AuditEntry {
 
 ///|
 pub struct AuditLog {
-  entries : Array[AuditEntry]
+  mut entries : Array[AuditEntry]
 }
 
 ///|
@@ -662,6 +662,69 @@ pub fn AuditLog::log_action(
 ///|
 pub fn AuditLog::get_entries(self : AuditLog) -> Array[AuditEntry] {
   self.entries
+}
+
+///|
+pub fn AuditLog::remove_invalid_entries(self : AuditLog) -> Int {
+  let original_count = self.entries.length()
+  let valid_entries : Array[AuditEntry] = []
+  for entry in self.entries {
+    if entry.timestamp > 0UL && entry.action != "" {
+      valid_entries.push(entry)
+    }
+  }
+  self.entries = valid_entries
+  original_count - self.entries.length()
+}
+
+///|
+pub fn AuditLog::compact(self : AuditLog) -> Int {
+  let original_count = self.entries.length()
+  let seen : Map[String, Bool] = {}
+  let unique_entries : Array[AuditEntry] = []
+  for entry in self.entries {
+    let key = "\{entry.timestamp}-\{entry.action}-\{entry.wallet}"
+    if !seen.contains(key) {
+      seen.set(key, true)
+      unique_entries.push(entry)
+    }
+  }
+  self.entries = unique_entries
+  original_count - self.entries.length()
+}
+
+///|
+test "AuditLog remove_invalid_entries" {
+  let log = AuditLog::new()
+  log.log_action(0UL, "", None, {})
+  log.log_action(1000UL, "test", Some("wallet1"), {})
+  log.log_action(2000UL, "", None, {})
+  let removed = log.remove_invalid_entries()
+  assert_eq(removed, 2)
+  assert_eq(log.entries.length(), 1)
+  assert_eq(log.entries[0].timestamp, 1000UL)
+}
+
+///|
+test "AuditLog compact removes duplicates" {
+  let log = AuditLog::new()
+  log.log_action(1000UL, "test", Some("wallet1"), {})
+  log.log_action(1000UL, "test", Some("wallet1"), {})
+  log.log_action(2000UL, "test", Some("wallet1"), {})
+  let removed = log.compact()
+  assert_eq(removed, 1)
+  assert_eq(log.entries.length(), 2)
+}
+
+///|
+test "AuditLog compact keeps different entries" {
+  let log = AuditLog::new()
+  log.log_action(1000UL, "test1", Some("wallet1"), {})
+  log.log_action(1000UL, "test2", Some("wallet1"), {})
+  log.log_action(1000UL, "test1", Some("wallet2"), {})
+  let removed = log.compact()
+  assert_eq(removed, 0)
+  assert_eq(log.entries.length(), 3)
 }
 
 ///|

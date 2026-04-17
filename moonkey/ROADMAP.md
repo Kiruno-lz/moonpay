@@ -2,7 +2,7 @@
 
 ## Progress Summary (Last Updated: 2026-04-17)
 
-### Overall Progress: ~35%
+### Overall Progress: ~38%
 
 ---
 
@@ -155,7 +155,7 @@ moonkey policy list                                       # ❌ TODO
 
 ---
 
-## Phase 5: Audit System - ~30% Complete
+## Phase 5: Audit System - ~40% Complete
 
 ### 5.1 事件定义 - ✅ DONE
 - [x] 事件类型枚举 (AuditEntry)
@@ -164,6 +164,8 @@ moonkey policy list                                       # ❌ TODO
 
 ### 5.2 日志系统 - ✅ DONE
 - [x] 事件记录器 (AuditLog::log_action)
+- [x] 日志清理 (AuditLog::remove_invalid_entries, compact)
+- [x] 审计日志 cleanup CLI (`audit cleanup`)
 
 ### 5.3 导出工具 - ❌ Not Started
 - [ ] JSON 导出
@@ -268,7 +270,7 @@ Phase 4 (Policy Engine) - ❌ NOT STARTED
 ├── 4.4 Built-in Functions
 └── 4.5 CLI Commands
 
-Phase 5 (Audit) - ~30% ⚠️
+Phase 5 (Audit) - ~40% ⚠️
 ├── 5.1 Event Definition - ✅ DONE
 ├── 5.2 Logger - ✅ DONE
 ├── 5.3 Exporter - ❌ NOT STARTED
@@ -292,10 +294,10 @@ Phase 7 (Advanced) - ❌ NOT STARTED
 
 3. **Session Permissions Parsing** - ✅ 已修复
 
-4. **Audit Log Empty Entries**
-   - 早期版本的审计日志包含空的 timestamp=0 的条目
-   - 不会影响功能，但会污染日志文件
-   - **建议**: 定期清理旧日志或添加日志压缩功能
+4. **Audit Log Empty Entries** - ✅ 已修复
+   - `AuditLog::remove_invalid_entries()` - 移除 timestamp=0 或空 action 的条目
+   - `AuditLog::compact()` - 移除重复条目
+   - CLI: `moonkey audit cleanup` 命令
 
 ### ❌ Missing Features (缺失功能)
 
@@ -354,6 +356,14 @@ moonkey/
 ---
 
 ## Changelog (变更日志)
+
+### v0.1.6 (2026-04-17) - Audit Log Cleanup
+- **FIXED**: Audit Log empty entries issue
+  - `AuditLog::remove_invalid_entries()` - removes entries with timestamp=0 or empty action
+  - `AuditLog::compact()` - removes duplicate entries
+  - `moonkey audit cleanup` CLI command
+- **NEW**: 3 unit tests for audit log cleanup
+- **UPDATED**: Made AuditLog.entries field mutable for cleanup operations
 
 ### v0.1.5 (2026-04-17) - Agent Protocol
 - **NEW**: Agent Protocol for AI agent integration
@@ -416,7 +426,7 @@ moonkey/
 
 Each phase is complete when:
 1. ✅ 所有 CLI 命令可用
-2. ⚠️ 单元测试覆盖率 > 80% (当前 ~25%)
+2. ⚠️ 单元测试覆盖率 > 80% (当前 ~28%)
 3. ✅ `moon check` 无错误
-4. ✅ `moon test` 全部通过 (当前 17/17)
+4. ✅ `moon test` 全部通过 (当前 20/20)
 5. ❌ 安全审查通过 (Phase 1, 3) - 未进行

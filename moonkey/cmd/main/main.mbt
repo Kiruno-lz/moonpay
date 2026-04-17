@@ -24,7 +24,7 @@ fn main {
     "session" => handle_session(args, persist)
     "policy" => handle_policy(args)
     "tx" => handle_tx(args, persist)
-    "audit" => handle_audit(persist)
+    "audit" => handle_audit(args, persist)
     "agent" => handle_agent(args, persist)
     _ => {
       println("Unknown command: \{cmd}")
@@ -491,7 +491,38 @@ fn handle_tx(
 }
 
 ///|
-fn handle_audit(persist : @username/moonkey/storage.Persistence) -> Unit {
+fn handle_audit(
+  args : Array[String],
+  persist : @username/moonkey/storage.Persistence,
+) -> Unit {
+  if args.length() >= 3 {
+    let subcmd = args[2]
+    match subcmd {
+      "cleanup" => {
+        let log = persist.load_audit_log()
+        let invalid_removed = log.remove_invalid_entries()
+        let duplicates_removed = log.compact()
+        match persist.save_audit_log(log) {
+          Ok(_) => {
+            println("Audit log cleaned up:")
+            if invalid_removed > 0 {
+              println("  - Removed \{invalid_removed} invalid entry(ies)")
+            }
+            if duplicates_removed > 0 {
+              println("  - Removed \{duplicates_removed} duplicate(s)")
+            }
+            if invalid_removed == 0 && duplicates_removed == 0 {
+              println("  No cleanup needed")
+            }
+          }
+          Err(e) => println("Error saving audit log: \{e}")
+        }
+        return
+      }
+      _ => ()
+    }
+  }
+
   let log = persist.load_audit_log()
   let entries = log.get_entries()
   if entries.length() == 0 {
@@ -682,6 +713,7 @@ fn print_help() -> Unit {
   println("  moonkey policy create --name <name> --source <policy>")
   println("  moonkey tx send --wallet <name> --to <addr> --amount <amount>")
   println("  moonkey audit")
+  println("  moonkey audit cleanup")
   println("")
   println("Session Permissions:")
   println("  view_balance              View wallet balance")
