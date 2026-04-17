@@ -10,7 +10,7 @@ fn main {
   let persist = @username/moonkey/storage.Persistence::new(data_dir)
 
   match persist.init() {
-    Ok(_) => { ignore(persist) }
+    Ok(_) => ignore(persist)
     Err(e) => {
       println("Error initializing storage: \{e}")
       return
@@ -25,6 +25,7 @@ fn main {
     "policy" => handle_policy(args)
     "tx" => handle_tx(args, persist)
     "audit" => handle_audit(persist)
+    "agent" => handle_agent(args, persist)
     _ => {
       println("Unknown command: \{cmd}")
       print_help()
@@ -32,6 +33,7 @@ fn main {
   }
 }
 
+///|
 fn get_data_dir() -> String {
   let home = @moonbitlang/core/env.get_env_var("HOME")
   match home {
@@ -40,7 +42,11 @@ fn get_data_dir() -> String {
   }
 }
 
-fn handle_wallet(args: Array[String], persist: @username/moonkey/storage.Persistence) -> Unit {
+///|
+fn handle_wallet(
+  args : Array[String],
+  persist : @username/moonkey/storage.Persistence,
+) -> Unit {
   if args.length() < 3 {
     println("Usage: moonkey wallet create --name <name> [--chain <chain>]")
     println("       moonkey wallet list")
@@ -66,24 +72,22 @@ fn handle_wallet(args: Array[String], persist: @username/moonkey/storage.Persist
       }
       let store = persist.load_wallet_store()
       match store.add_wallet(wallet) {
-        Ok(_) => {
+        Ok(_) =>
           match persist.save_wallet(wallet) {
             Ok(_) => {
               let log = persist.load_audit_log()
-              log.log_action(now, "wallet.created", Some(name), {"chain": chain, "address": wallet.address})
+              log.log_action(now, "wallet.created", Some(name), {
+                "chain": chain,
+                "address": wallet.address,
+              })
               ignore(persist.save_audit_log(log))
               println("Created wallet: \{wallet.name}")
               println("  Address: \{wallet.address}")
               println("  Chain: \{chain}")
             }
-            Err(e) => {
-              println("Error saving wallet: \{e}")
-            }
+            Err(e) => println("Error saving wallet: \{e}")
           }
-        }
-        Err(e) => {
-          println("Error: \{e}")
-        }
+        Err(e) => println("Error: \{e}")
       }
     }
     "list" => {
@@ -109,25 +113,26 @@ fn handle_wallet(args: Array[String], persist: @username/moonkey/storage.Persist
       }
       let store = persist.load_wallet_store()
       match store.remove_wallet(name) {
-        Ok(_) => {
-          println("Deleted wallet: \{name}")
-        }
-        Err(e) => {
-          println("Error: \{e}")
-        }
+        Ok(_) => println("Deleted wallet: \{name}")
+        Err(e) => println("Error: \{e}")
       }
     }
-    _ => {
-      println("Unknown wallet command: \{subcmd}")
-    }
+    _ => println("Unknown wallet command: \{subcmd}")
   }
 }
 
-fn handle_session(args: Array[String], persist: @username/moonkey/storage.Persistence) -> Unit {
+///|
+fn handle_session(
+  args : Array[String],
+  persist : @username/moonkey/storage.Persistence,
+) -> Unit {
   if args.length() < 3 {
-    println("Usage: moonkey session create --wallet <name> --permissions <perms>")
-    println("       moonkey session list")
+    println(
+      "Usage: moonkey session create --wallet <name> --permissions <perms> [--expires <duration>]",
+    )
+    println("       moonkey session list [--all]")
     println("       moonkey session revoke --wallet <name> --session <id>")
+    println("       moonkey session cleanup")
     return
   }
 
@@ -146,7 +151,7 @@ fn handle_session(args: Array[String], persist: @username/moonkey/storage.Persis
       }
       let wallet_store = persist.load_wallet_store()
       match wallet_store.get_wallet(wallet_name) {
-        Some(_) => { ignore(wallet_name) }
+        Some(_) => ignore(wallet_name)
         None => {
           println("Error: Wallet '\{wallet_name}' not found")
           return
@@ -158,7 +163,7 @@ fn handle_session(args: Array[String], persist: @username/moonkey/storage.Persis
       for p in perm_strings {
         let p = p.to_string()
         match @username/moonkey/storage.Permission::parse(p) {
-          Ok(perm) => { permissions.push(perm) }
+          Ok(perm) => permissions.push(perm)
           Err(e) => {
             println("Error parsing permission '\{p}': \{e}")
             has_error = true
@@ -169,43 +174,71 @@ fn handle_session(args: Array[String], persist: @username/moonkey/storage.Persis
         return
       }
 
+      let expires_at = parse_expiration(get_flag(args, "--expires", ""))
       let id = generate_session_id()
       let now = @moonbitlang/core/env.now()
       let store = persist.load_session_store()
-      match store.create_session(id, wallet_name, permissions, now, None) {
-        Ok(session) => {
+      match
+        store.create_session(id, wallet_name, permissions, now, expires_at) {
+        Ok(session) =>
           match persist.save_session(session) {
             Ok(_) => {
               let log = persist.load_audit_log()
-              log.log_action(now, "session.created", Some(wallet_name), {"session_id": id})
+              log.log_action(now, "session.created", Some(wallet_name), {
+                "session_id": id,
+              })
               ignore(persist.save_audit_log(log))
               println("Created session: \{id}")
               println("  Wallet: \{wallet_name}")
+              match expires_at {
+                Some(exp) => {
+                  let remaining = exp - now
+                  println("  Expires in: \{format_duration(remaining)}")
+                }
+                None => println("  Expires: never")
+              }
               println("  Permissions:")
               for p in permissions {
                 println("    - \{p.to_string()}")
               }
             }
-            Err(e) => {
-              println("Error saving session: \{e}")
-            }
+            Err(e) => println("Error saving session: \{e}")
           }
-        }
-        Err(e) => {
-          println("Error: \{e}")
-        }
+        Err(e) => println("Error: \{e}")
       }
     }
     "list" => {
+      let show_all = has_flag(args, "--all")
+      let now = @moonbitlang/core/env.now()
       let store = persist.load_session_store()
-      if store.sessions.is_empty() {
-        println("No sessions found.")
-        println("  (Use 'moonkey session create --wallet <name>' to create one)")
+      let sessions = if show_all {
+        store.list_sessions()
+      } else {
+        store.list_active_sessions(now)
+      }
+      if sessions.is_empty() {
+        if show_all {
+          println("No sessions found.")
+        } else {
+          println("No active sessions found.")
+          println(
+            "  (Use 'moonkey session list --all' to see expired sessions)",
+          )
+        }
       } else {
         println("Sessions:")
-        for session in store.sessions.values() {
-          println("  - \{session.id}")
+        for session in sessions {
+          let status = if session.is_expired(now) { " [EXPIRED]" } else { "" }
+          println("  - \{session.id}\{status}")
           println("    Wallet: \{session.wallet_name}")
+          match session.expires_at {
+            Some(_) =>
+              match session.time_remaining(now) {
+                Some(r) => println("    Expires in: \{format_duration(r)}")
+                None => println("    Expired")
+              }
+            None => println("    Expires: never")
+          }
           println("    Permissions:")
           for p in session.permissions {
             println("      - \{p.to_string()}")
@@ -220,15 +253,188 @@ fn handle_session(args: Array[String], persist: @username/moonkey/storage.Persis
         println("Error: --wallet and --session are required")
         return
       }
-      println("Revoked session: \{session_id} for wallet: \{wallet_name}")
+      let store = persist.load_session_store()
+      match store.get_session(session_id) {
+        Some(session) => {
+          if session.wallet_name != wallet_name {
+            println(
+              "Error: Session '\{session_id}' does not belong to wallet '\{wallet_name}'",
+            )
+            return
+          }
+          match store.remove_session(session_id) {
+            Ok(_) =>
+              match persist.remove_session(session_id) {
+                Ok(_) => {
+                  let now = @moonbitlang/core/env.now()
+                  let log = persist.load_audit_log()
+                  log.log_action(now, "session.revoked", Some(wallet_name), {
+                    "session_id": session_id,
+                  })
+                  ignore(persist.save_audit_log(log))
+                  println("Revoked session: \{session_id}")
+                  println("  Wallet: \{wallet_name}")
+                }
+                Err(e) => println("Error removing session file: \{e}")
+              }
+            Err(e) => println("Error: \{e}")
+          }
+        }
+        None => println("Error: Session '\{session_id}' not found")
+      }
     }
-    _ => {
-      println("Unknown session command: \{subcmd}")
+    "cleanup" => {
+      let now = @moonbitlang/core/env.now()
+      let store = persist.load_session_store()
+      let expired = store.remove_expired_sessions(now)
+      if expired.is_empty() {
+        println("No expired sessions to clean up.")
+      } else {
+        let removed = persist.remove_expired_sessions(expired)
+        let log = persist.load_audit_log()
+        for id in removed {
+          log.log_action(now, "session.expired", None, { "session_id": id })
+        }
+        ignore(persist.save_audit_log(log))
+        println("Cleaned up \{removed.length()} expired session(s):")
+        for id in removed {
+          println("  - \{id}")
+        }
+      }
     }
+    _ => println("Unknown session command: \{subcmd}")
   }
 }
 
-fn handle_policy(_args: Array[String]) -> Unit {
+///|
+fn parse_expiration(duration : String) -> UInt64? {
+  if duration == "" {
+    return None
+  }
+  let now = @moonbitlang/core/env.now()
+  let num_str = extract_number(duration)
+  let num = match string_to_uint64(num_str) {
+    Some(n) => n
+    None => return None
+  }
+  let unit = extract_unit(duration)
+  let seconds = match unit {
+    "s" | "sec" | "second" | "seconds" => num
+    "m" | "min" | "minute" | "minutes" => num * 60UL
+    "h" | "hour" | "hours" => num * 3600UL
+    "d" | "day" | "days" => num * 86400UL
+    "w" | "week" | "weeks" => num * 604800UL
+    _ => return None
+  }
+  Some(now + seconds)
+}
+
+///|
+fn extract_number(s : String) -> String {
+  let mut result = ""
+  for c in s {
+    let code = c.to_int()
+    if code >= 48 && code <= 57 {
+      result = result + c.to_string()
+    } else {
+      break
+    }
+  }
+  result
+}
+
+///|
+fn extract_unit(s : String) -> String {
+  let num_len = extract_number(s).length()
+  if num_len < s.length() {
+    substring(s, num_len, s.length())
+  } else {
+    ""
+  }
+}
+
+///|
+fn format_duration(seconds : UInt64) -> String {
+  if seconds >= 604800UL {
+    let weeks = seconds / 604800UL
+    if weeks == 1UL {
+      "1 week"
+    } else {
+      "\{weeks} weeks"
+    }
+  } else if seconds >= 86400UL {
+    let days = seconds / 86400UL
+    if days == 1UL {
+      "1 day"
+    } else {
+      "\{days} days"
+    }
+  } else if seconds >= 3600UL {
+    let hours = seconds / 3600UL
+    if hours == 1UL {
+      "1 hour"
+    } else {
+      "\{hours} hours"
+    }
+  } else if seconds >= 60UL {
+    let mins = seconds / 60UL
+    if mins == 1UL {
+      "1 minute"
+    } else {
+      "\{mins} minutes"
+    }
+  } else if seconds == 1UL {
+    "1 second"
+  } else {
+    "\{seconds} seconds"
+  }
+}
+
+///|
+fn string_to_uint64(s : String) -> UInt64? {
+  if s.length() == 0 {
+    return None
+  }
+  let mut result : UInt64 = 0UL
+  for c in s {
+    let code = c.to_int()
+    if code >= 48 && code <= 57 {
+      result = result * 10UL + (code - 48).to_uint64()
+    } else {
+      return None
+    }
+  }
+  Some(result)
+}
+
+///|
+fn has_flag(args : Array[String], flag : String) -> Bool {
+  for arg in args {
+    if arg == flag {
+      return true
+    }
+  }
+  false
+}
+
+///|
+fn substring(s : String, start : Int, end : Int) -> String {
+  let len = s.length()
+  let actual_start = if start < 0 { 0 } else { start }
+  let actual_end = if end > len { len } else { end }
+  if actual_start >= actual_end {
+    return ""
+  }
+  let mut result = ""
+  for i in actual_start..<actual_end {
+    let code = s[i].to_int()
+    result = result + Int::unsafe_to_char(code).to_string()
+  }
+  result
+}
+
+///|
+fn handle_policy(_args : Array[String]) -> Unit {
   println("Policy management not yet implemented")
   println("")
   println("Policy Syntax:")
@@ -237,9 +443,15 @@ fn handle_policy(_args: Array[String]) -> Unit {
   println("  allow")
 }
 
-fn handle_tx(args: Array[String], persist: @username/moonkey/storage.Persistence) -> Unit {
+///|
+fn handle_tx(
+  args : Array[String],
+  persist : @username/moonkey/storage.Persistence,
+) -> Unit {
   if args.length() < 3 {
-    println("Usage: moonkey tx send --wallet <name> --to <addr> --amount <amount>")
+    println(
+      "Usage: moonkey tx send --wallet <name> --to <addr> --amount <amount>",
+    )
     return
   }
 
@@ -260,25 +472,26 @@ fn handle_tx(args: Array[String], persist: @username/moonkey/storage.Persistence
         Some(wallet) => {
           let now = @moonbitlang/core/env.now()
           let log = persist.load_audit_log()
-          log.log_action(now, "tx.signed", Some(wallet_name), {"to": to, "amount": amount, "from": wallet.address})
+          log.log_action(now, "tx.signed", Some(wallet_name), {
+            "to": to,
+            "amount": amount,
+            "from": wallet.address,
+          })
           ignore(persist.save_audit_log(log))
           println("Sending \{amount} from \{wallet_name} to \{to}")
           println("  From: \{wallet.address}")
           println("  To: \{to}")
           println("(Transaction simulation - not actually sent)")
         }
-        None => {
-          println("Error: Wallet '\{wallet_name}' not found")
-        }
+        None => println("Error: Wallet '\{wallet_name}' not found")
       }
     }
-    _ => {
-      println("Unknown tx command: \{subcmd}")
-    }
+    _ => println("Unknown tx command: \{subcmd}")
   }
 }
 
-fn handle_audit(persist: @username/moonkey/storage.Persistence) -> Unit {
+///|
+fn handle_audit(persist : @username/moonkey/storage.Persistence) -> Unit {
   let log = persist.load_audit_log()
   let entries = log.get_entries()
   if entries.length() == 0 {
@@ -290,7 +503,7 @@ fn handle_audit(persist: @username/moonkey/storage.Persistence) -> Unit {
       println("  [\{entry.timestamp}] \{entry.action}")
       match entry.wallet {
         Some(w) => println("    Wallet: \{w}")
-        None => { println("") }
+        None => println("")
       }
       for kv in entry.details {
         println("    \{kv.0}: \{kv.1}")
@@ -299,7 +512,8 @@ fn handle_audit(persist: @username/moonkey/storage.Persistence) -> Unit {
   }
 }
 
-fn get_flag(args: Array[String], flag: String, default: String) -> String {
+///|
+fn get_flag(args : Array[String], flag : String, default : String) -> String {
   let flag_len = flag.length()
   for i in 0..<args.length() {
     let arg = args[i]
@@ -312,6 +526,7 @@ fn get_flag(args: Array[String], flag: String, default: String) -> String {
   default
 }
 
+///|
 fn generate_address() -> String {
   let hex_chars = "0123456789abcdef"
   let n = @moonbitlang/core/env.now()
@@ -323,6 +538,7 @@ fn generate_address() -> String {
   addr
 }
 
+///|
 fn generate_session_id() -> String {
   let chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
   let n = @moonbitlang/core/env.now()
@@ -334,6 +550,118 @@ fn generate_session_id() -> String {
   id
 }
 
+///|
+fn handle_agent(
+  args : Array[String],
+  persist : @username/moonkey/storage.Persistence,
+) -> Unit {
+  if args.length() < 3 {
+    println("Usage: moonkey agent connect --session <id>")
+    println(
+      "       moonkey agent call --session <id> --method <method> [--param <key=value>]...",
+    )
+    println("")
+    println("Agent Protocol - Connect an AI agent to a session")
+    println("")
+    println("Methods:")
+    println("  balance              Get wallet balance")
+    println("  transactions         Get transaction history")
+    println(
+      "  send                 Send transaction (requires spend permission)",
+    )
+    println("")
+    println("Examples:")
+    println("  moonkey agent connect --session abc123...")
+    println("  moonkey agent call --session abc123... --method balance")
+    println(
+      "  moonkey agent call --session abc123... --method send --param to=0x123 --param amount=0.5",
+    )
+    return
+  }
+
+  let subcmd = args[2]
+  match subcmd {
+    "connect" => {
+      let session_id = get_flag(args, "--session", "")
+      if session_id == "" {
+        println("Error: --session is required")
+        return
+      }
+      let now = @moonbitlang/core/env.now()
+      let store = persist.load_session_store()
+      match
+        @username/moonkey/storage.AgentContext::authenticate(
+          session_id, store, now,
+        ) {
+        Ok(ctx) => {
+          println("Connected to session: \{session_id}")
+          println("  Wallet: \{ctx.session.wallet_name}")
+          println("  Permissions:")
+          for p in ctx.session.permissions {
+            println("    - \{p.to_string()}")
+          }
+          match ctx.session.expires_at {
+            Some(_) =>
+              match ctx.session.time_remaining(now) {
+                Some(r) => println("  Expires in: \{format_duration(r)}")
+                None => println("  Expired")
+              }
+            None => println("  Expires: never")
+          }
+          println("")
+          println("Agent is ready. Use 'agent call' to execute operations.")
+        }
+        Err(response) => println("Failed to connect: \{response.to_string()}")
+      }
+    }
+    "call" => {
+      let session_id = get_flag(args, "--session", "")
+      let op = get_flag(args, "--method", "")
+      if session_id == "" || op == "" {
+        println("Error: --session and --method are required")
+        return
+      }
+      let now = @moonbitlang/core/env.now()
+      let store = persist.load_session_store()
+      match
+        @username/moonkey/storage.AgentContext::authenticate(
+          session_id, store, now,
+        ) {
+        Ok(ctx) => {
+          let params : Map[String, String] = {}
+          let param_strs = get_flag(args, "--param", "")
+          if param_strs != "" {
+            for pair in param_strs.split(",") {
+              let kv_arr = pair.split("=").collect()
+              if kv_arr.length() == 2 {
+                ignore(params.set(kv_arr[0].to_string(), kv_arr[1].to_string()))
+              }
+            }
+          }
+          let request = @username/moonkey/storage.AgentRequest::new(
+            session_id, op, params, now,
+          )
+          let response = ctx.execute(request, now)
+          println("Response: \{response.to_string()}")
+          if response.is_success() {
+            let log = persist.load_audit_log()
+            log.log_action(now, "agent.call", Some(ctx.session.wallet_name), {
+              "session_id": session_id,
+              "method": op,
+              "status": "success",
+            })
+            ignore(persist.save_audit_log(log))
+          }
+        }
+        Err(response) =>
+          println("Failed to authenticate: \{response.to_string()}")
+      }
+    }
+    _ => println("Unknown agent command: \{subcmd}")
+  }
+}
+
+///|
 fn print_help() -> Unit {
   println("MOONKEY - Privacy-First Crypto Wallet")
   println("")
@@ -341,9 +669,16 @@ fn print_help() -> Unit {
   println("  moonkey wallet create --name <name> [--chain <chain>]")
   println("  moonkey wallet list")
   println("  moonkey wallet delete --name <name>")
-  println("  moonkey session create --wallet <name> --permissions <perms>")
-  println("  moonkey session list")
+  println(
+    "  moonkey session create --wallet <name> --permissions <perms> [--expires <duration>]",
+  )
+  println("  moonkey session list [--all]")
   println("  moonkey session revoke --wallet <name> --session <id>")
+  println("  moonkey session cleanup")
+  println("  moonkey agent connect --session <id>")
+  println(
+    "  moonkey agent call --session <id> --method <method> [--param <key=value>]",
+  )
   println("  moonkey policy create --name <name> --source <policy>")
   println("  moonkey tx send --wallet <name> --to <addr> --amount <amount>")
   println("  moonkey audit")
@@ -353,6 +688,10 @@ fn print_help() -> Unit {
   println("  view_transactions         View transaction history")
   println("  spend:max=1.0            Max single transaction (ETH)")
   println("  spend:daily=10.0         Daily limit (ETH)")
+  println("")
+  println("Session Expiration:")
+  println("  --expires <duration>      Set session expiration")
+  println("    Examples: 1h, 30m, 7d, 2w (hours, minutes, days, weeks)")
   println("")
   println("Policy Syntax:")
   println("  when amount > 1.0 ETH")

@@ -1,36 +1,39 @@
 ///|
 /// Storage module for MOONKEY wallet
-
 pub struct Config {
-  version: String
-  data_dir: String
-  default_wallet: String?
+  version : String
+  data_dir : String
+  default_wallet : String?
 }
 
+///|
 pub fn Config::default() -> Config {
-  Config::{
-    version: "0.1.0",
-    data_dir: "~/.moonkey",
-    default_wallet: None,
-  }
+  Config::{ version: "0.1.0", data_dir: "~/.moonkey", default_wallet: None }
 }
 
+///|
 pub(all) struct Wallet {
-  name: String
-  address: String
-  chain: String
-  created_at: UInt64
+  name : String
+  address : String
+  chain : String
+  created_at : UInt64
 }
 
+///|
 pub struct WalletStore {
-  wallets: Map[String, Wallet]
+  wallets : Map[String, Wallet]
 }
 
+///|
 pub fn WalletStore::new() -> WalletStore {
-  WalletStore::{ wallets: { } }
+  WalletStore::{ wallets: {} }
 }
 
-pub fn WalletStore::add_wallet(self: WalletStore, wallet: Wallet) -> Result[Unit, String] {
+///|
+pub fn WalletStore::add_wallet(
+  self : WalletStore,
+  wallet : Wallet,
+) -> Result[Unit, String] {
   if self.wallets.contains(wallet.name) {
     Err("Wallet already exists")
   } else {
@@ -39,15 +42,21 @@ pub fn WalletStore::add_wallet(self: WalletStore, wallet: Wallet) -> Result[Unit
   }
 }
 
-pub fn WalletStore::get_wallet(self: WalletStore, name: String) -> Option[Wallet] {
+///|
+pub fn WalletStore::get_wallet(self : WalletStore, name : String) -> Wallet? {
   self.wallets.get(name)
 }
 
-pub fn WalletStore::list_wallets(self: WalletStore) -> Array[Wallet] {
+///|
+pub fn WalletStore::list_wallets(self : WalletStore) -> Array[Wallet] {
   self.wallets.values().collect()
 }
 
-pub fn WalletStore::remove_wallet(self: WalletStore, name: String) -> Result[Unit, String] {
+///|
+pub fn WalletStore::remove_wallet(
+  self : WalletStore,
+  name : String,
+) -> Result[Unit, String] {
   if !self.wallets.contains(name) {
     Err("Wallet not found")
   } else {
@@ -56,14 +65,32 @@ pub fn WalletStore::remove_wallet(self: WalletStore, name: String) -> Result[Uni
   }
 }
 
+///|
 pub struct Session {
-  id: String
-  wallet_name: String
-  permissions: Array[Permission]
-  created_at: UInt64
-  expires_at: UInt64?
+  id : String
+  wallet_name : String
+  permissions : Array[Permission]
+  created_at : UInt64
+  expires_at : UInt64?
 }
 
+///|
+pub fn Session::is_expired(self : Session, now : UInt64) -> Bool {
+  match self.expires_at {
+    Some(exp) => now >= exp
+    None => false
+  }
+}
+
+///|
+pub fn Session::time_remaining(self : Session, now : UInt64) -> UInt64? {
+  match self.expires_at {
+    Some(exp) => if now >= exp { None } else { Some(exp - now) }
+    None => None
+  }
+}
+
+///|
 pub enum Permission {
   SpendMax(Double)
   SpendDaily(Double)
@@ -71,19 +98,20 @@ pub enum Permission {
   ViewTransactions
 }
 
-pub fn Permission::parse(s: String) -> Result[Permission, String] {
+///|
+pub fn Permission::parse(s : String) -> Result[Permission, String] {
   if s == "view_balance" {
     Ok(ViewBalance)
   } else if s == "view_transactions" {
     Ok(ViewTransactions)
   } else if s.has_prefix("spend:max=") {
-    let rest = s[9:].to_string()
+    let rest = s[10:].to_string()
     match parse_amount(rest) {
       Ok(v) => Ok(SpendMax(v))
       Err(e) => Err(e)
     }
   } else if s.has_prefix("spend:daily=") {
-    let rest = s[12:].to_string()
+    let rest = s[11:].to_string()
     match parse_amount(rest) {
       Ok(v) => Ok(SpendDaily(v))
       Err(e) => Err(e)
@@ -93,7 +121,8 @@ pub fn Permission::parse(s: String) -> Result[Permission, String] {
   }
 }
 
-fn parse_amount(s: String) -> Result[Double, String] {
+///|
+fn parse_amount(s : String) -> Result[Double, String] {
   let mut i = 0
   let len = s.length()
   let mut result = 0.0
@@ -132,11 +161,14 @@ fn parse_amount(s: String) -> Result[Double, String] {
     i = i + 1
   }
 
-  if neg { result = -result }
+  if neg {
+    result = -result
+  }
   Ok(result)
 }
 
-pub fn Permission::to_string(self: Permission) -> String {
+///|
+pub fn Permission::to_string(self : Permission) -> String {
   match self {
     ViewBalance => "view_balance"
     ViewTransactions => "view_transactions"
@@ -145,65 +177,603 @@ pub fn Permission::to_string(self: Permission) -> String {
   }
 }
 
+///|
+pub enum Action {
+  ViewBalance
+  ViewTransactions
+  Spend(Double)
+}
+
+///|
+pub struct PermissionValidator {
+  permissions : Array[Permission]
+}
+
+///|
+pub fn PermissionValidator::new(
+  permissions : Array[Permission],
+) -> PermissionValidator {
+  PermissionValidator::{ permissions, }
+}
+
+///|
+pub fn PermissionValidator::can_perform(
+  self : PermissionValidator,
+  action : Action,
+) -> Bool {
+  for perm in self.permissions {
+    match (perm, action) {
+      (ViewBalance, ViewBalance) => return true
+      (ViewTransactions, ViewTransactions) => return true
+      (SpendMax(max_amount), Spend(amount)) =>
+        if amount <= max_amount {
+          return true
+        }
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+pub fn PermissionValidator::can_view_balance(
+  self : PermissionValidator,
+) -> Bool {
+  for perm in self.permissions {
+    match perm {
+      ViewBalance => return true
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+pub fn PermissionValidator::can_view_transactions(
+  self : PermissionValidator,
+) -> Bool {
+  for perm in self.permissions {
+    match perm {
+      ViewTransactions => return true
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+pub fn PermissionValidator::can_spend(
+  self : PermissionValidator,
+  amount : Double,
+) -> Bool {
+  for perm in self.permissions {
+    match perm {
+      SpendMax(max_amount) => if amount <= max_amount { return true }
+      _ => ()
+    }
+  }
+  false
+}
+
+///|
+pub fn PermissionValidator::get_spend_limit(
+  self : PermissionValidator,
+) -> Double {
+  let mut max_limit = 0.0
+  for perm in self.permissions {
+    match perm {
+      SpendMax(amount) => if amount > max_limit { max_limit = amount }
+      _ => ()
+    }
+  }
+  max_limit
+}
+
+///|
 pub struct SessionStore {
-  sessions: Map[String, Session]
+  sessions : Map[String, Session]
 }
 
+///|
 pub fn SessionStore::new() -> SessionStore {
-  SessionStore::{ sessions: { } }
+  SessionStore::{ sessions: {} }
 }
 
+///|
 pub fn SessionStore::create_session(
-  self: SessionStore,
-  id: String,
-  wallet_name: String,
-  permissions: Array[Permission],
-  created_at: UInt64,
-  expires_at: UInt64?,
+  self : SessionStore,
+  id : String,
+  wallet_name : String,
+  permissions : Array[Permission],
+  created_at : UInt64,
+  expires_at : UInt64?,
 ) -> Result[Session, String] {
   if self.sessions.contains(id) {
     Err("Session already exists")
   } else {
-    let session = Session::{ id, wallet_name, permissions, created_at, expires_at }
+    let session = Session::{
+      id,
+      wallet_name,
+      permissions,
+      created_at,
+      expires_at,
+    }
     ignore(self.sessions.set(id, session))
     Ok(session)
   }
 }
 
-pub fn SessionStore::get_session(self: SessionStore, id: String) -> Option[Session] {
+///|
+pub fn SessionStore::get_session(self : SessionStore, id : String) -> Session? {
   self.sessions.get(id)
 }
 
+///|
+pub fn SessionStore::remove_session(
+  self : SessionStore,
+  id : String,
+) -> Result[Unit, String] {
+  if !self.sessions.contains(id) {
+    Err("Session not found")
+  } else {
+    ignore(self.sessions.remove(id))
+    Ok(())
+  }
+}
+
+///|
+pub fn SessionStore::list_sessions(self : SessionStore) -> Array[Session] {
+  self.sessions.values().collect()
+}
+
+///|
+pub fn SessionStore::list_active_sessions(
+  self : SessionStore,
+  now : UInt64,
+) -> Array[Session] {
+  let result : Array[Session] = []
+  for session in self.sessions.values() {
+    if !session.is_expired(now) {
+      result.push(session)
+    }
+  }
+  result
+}
+
+///|
+pub fn SessionStore::remove_expired_sessions(
+  self : SessionStore,
+  now : UInt64,
+) -> Array[String] {
+  let expired_ids : Array[String] = []
+  let ids_to_remove : Array[String] = []
+  for session in self.sessions.values() {
+    if session.is_expired(now) {
+      expired_ids.push(session.id)
+      ids_to_remove.push(session.id)
+    }
+  }
+  for id in ids_to_remove {
+    ignore(self.sessions.remove(id))
+  }
+  expired_ids
+}
+
+///|
+pub(all) struct AgentRequest {
+  session_id : String
+  op : String
+  params : Map[String, String]
+  timestamp : UInt64
+  signature : String?
+}
+
+///|
+pub fn AgentRequest::new(
+  session_id : String,
+  op : String,
+  params : Map[String, String],
+  timestamp : UInt64,
+) -> AgentRequest {
+  AgentRequest::{ session_id, op, params, timestamp, signature: None }
+}
+
+///|
+pub enum AgentResponse {
+  Success(Map[String, String])
+  Error(Int, String)
+  Forbidden(String)
+  Unauthorized(String)
+}
+
+///|
+pub fn AgentResponse::is_success(self : AgentResponse) -> Bool {
+  match self {
+    Success(_) => true
+    _ => false
+  }
+}
+
+///|
+pub fn AgentResponse::to_string(self : AgentResponse) -> String {
+  match self {
+    Success(data) => {
+      let mut s = "OK"
+      for kv in data {
+        let (k, v) = kv
+        s = s + " \{k}=\{v}"
+      }
+      s
+    }
+    Error(code, msg) => "ERROR[\{code}]: \{msg}"
+    Forbidden(reason) => "FORBIDDEN: \{reason}"
+    Unauthorized(msg) => "UNAUTHORIZED: \{msg}"
+  }
+}
+
+///|
+pub struct AgentContext {
+  session : Session
+  validator : PermissionValidator
+}
+
+///|
+pub fn AgentContext::new(session : Session) -> AgentContext {
+  let validator = PermissionValidator::new(session.permissions)
+  AgentContext::{ session, validator }
+}
+
+///|
+pub fn AgentContext::authenticate(
+  session_id : String,
+  sessions : SessionStore,
+  now : UInt64,
+) -> Result[AgentContext, AgentResponse] {
+  match sessions.get_session(session_id) {
+    Some(session) =>
+      if session.is_expired(now) {
+        Err(Forbidden("Session expired"))
+      } else {
+        Ok(AgentContext::new(session))
+      }
+    None => Err(Unauthorized("Session not found"))
+  }
+}
+
+///|
+pub fn AgentContext::check_permission(
+  self : AgentContext,
+  action : Action,
+) -> Result[Unit, AgentResponse] {
+  if self.validator.can_perform(action) {
+    Ok(())
+  } else {
+    let reason = match action {
+      ViewBalance => "view_balance"
+      ViewTransactions => "view_transactions"
+      Spend(_) => "spend up to \{self.validator.get_spend_limit()} ETH"
+    }
+    Err(Forbidden("Permission denied: \{reason}"))
+  }
+}
+
+///|
+pub fn AgentContext::execute(
+  self : AgentContext,
+  request : AgentRequest,
+  _now : UInt64,
+) -> AgentResponse {
+  let op = request.op
+  match op {
+    "balance" => self.handle_balance()
+    "transactions" => self.handle_transactions()
+    "send" => self.handle_send(request)
+    _ => AgentResponse::Error(-32601, "Method not found: \{op}")
+  }
+}
+
+///|
+fn AgentContext::handle_balance(self : AgentContext) -> AgentResponse {
+  match self.check_permission(ViewBalance) {
+    Ok(_) => {
+      let data : Map[String, String] = {
+        "wallet": self.session.wallet_name,
+        "balance": "0.0",
+        "unit": "ETH",
+      }
+      Success(data)
+    }
+    Err(e) => e
+  }
+}
+
+///|
+fn AgentContext::handle_transactions(self : AgentContext) -> AgentResponse {
+  match self.check_permission(ViewTransactions) {
+    Ok(_) => {
+      let data : Map[String, String] = {
+        "wallet": self.session.wallet_name,
+        "transactions": "[]",
+      }
+      Success(data)
+    }
+    Err(e) => e
+  }
+}
+
+///|
+fn AgentContext::handle_send(
+  self : AgentContext,
+  request : AgentRequest,
+) -> AgentResponse {
+  match request.params.get("amount") {
+    Some(amount_str) =>
+      match parse_amount_str(amount_str) {
+        Ok(amount) =>
+          match self.check_permission(Spend(amount)) {
+            Ok(_) => {
+              let to = request.params.get("to").unwrap_or("unknown")
+              let data : Map[String, String] = {
+                "tx": "simulated",
+                "to": to,
+                "amount": amount_str,
+              }
+              Success(data)
+            }
+            Err(e) => e
+          }
+        Err(msg) => AgentResponse::Error(-32602, "Invalid amount: \{msg}")
+      }
+    None => AgentResponse::Error(-32602, "Missing required parameter: amount")
+  }
+}
+
+///|
+fn parse_amount_str(s : String) -> Result[Double, String] {
+  let mut result = 0.0
+  let mut dec = -1.0
+  let mut i = 0
+  let len = s.length()
+
+  while i < len {
+    let c = s[i]
+    if c == '.' {
+      if dec >= 0.0 {
+        return Err("Multiple decimal points")
+      }
+      dec = 1.0
+    } else {
+      let digit = c.to_int() - 48
+      if digit >= 0 && digit <= 9 {
+        if dec >= 0.0 {
+          dec = dec * 0.1
+          result = result + digit.to_double() * dec
+        } else {
+          result = result * 10.0 + digit.to_double()
+        }
+      } else {
+        return Err("Invalid character")
+      }
+    }
+    i = i + 1
+  }
+  Ok(result)
+}
+
+///|
+test "AgentContext authenticate valid session" {
+  let store = SessionStore::new()
+  ignore(store.create_session("s1", "wallet1", [ViewBalance], 1000UL, None))
+  let ctx = AgentContext::authenticate("s1", store, 2000UL)
+  assert_true(ctx is Ok(_))
+}
+
+///|
+test "AgentContext authenticate expired session" {
+  let store = SessionStore::new()
+  ignore(
+    store.create_session("s1", "wallet1", [ViewBalance], 1000UL, Some(2000UL)),
+  )
+  let ctx = AgentContext::authenticate("s1", store, 3000UL)
+  assert_true(ctx is Err(Forbidden(_)))
+}
+
+///|
+test "AgentContext authenticate nonexistent session" {
+  let store = SessionStore::new()
+  let ctx = AgentContext::authenticate("nonexistent", store, 1000UL)
+  assert_true(ctx is Err(Unauthorized(_)))
+}
+
+///|
+test "AgentContext permission check" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [ViewBalance, SpendMax(1.0)],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+
+  assert_true(ctx.check_permission(ViewBalance) is Ok(_))
+  assert_true(ctx.check_permission(ViewTransactions) is Err(Forbidden(_)))
+  assert_true(ctx.check_permission(Spend(0.5)) is Ok(_))
+  assert_true(ctx.check_permission(Spend(2.0)) is Err(Forbidden(_)))
+}
+
+///|
+test "AgentResponse to_string" {
+  let data : Map[String, String] = { "key": "value" }
+  let success = AgentResponse::Success(data)
+  assert_true(success.to_string().has_prefix("OK"))
+
+  let error = AgentResponse::Error(404, "Not found")
+  assert_true(error.to_string().contains("404"))
+
+  let forbidden = AgentResponse::Forbidden("no permission")
+  assert_true(forbidden.to_string().contains("FORBIDDEN"))
+}
+
+///|
+test "parse_amount_str" {
+  assert_eq(parse_amount_str("1.5"), Ok(1.5))
+  assert_eq(parse_amount_str("100"), Ok(100.0))
+  assert_true(parse_amount_str("0.001") is Ok(_))
+  assert_true(parse_amount_str("abc") is Err(_))
+  assert_true(parse_amount_str("1.2.3") is Err(_))
+}
+
+///|
 pub struct AuditEntry {
-  timestamp: UInt64
-  action: String
-  wallet: String?
-  details: Map[String, String]
+  timestamp : UInt64
+  action : String
+  wallet : String?
+  details : Map[String, String]
 }
 
+///|
 pub struct AuditLog {
-  entries: Array[AuditEntry]
+  entries : Array[AuditEntry]
 }
 
+///|
 pub fn AuditLog::new() -> AuditLog {
   AuditLog::{ entries: [] }
 }
 
-pub fn AuditLog::append(self: AuditLog, entry: AuditEntry) -> Unit {
+///|
+pub fn AuditLog::append(self : AuditLog, entry : AuditEntry) -> Unit {
   self.entries.push(entry)
 }
 
+///|
 pub fn AuditLog::log_action(
-  self: AuditLog,
-  timestamp: UInt64,
-  action: String,
-  wallet: String?,
-  details: Map[String, String],
+  self : AuditLog,
+  timestamp : UInt64,
+  action : String,
+  wallet : String?,
+  details : Map[String, String],
 ) -> Unit {
   let entry = AuditEntry::{ timestamp, action, wallet, details }
   self.append(entry)
 }
 
-pub fn AuditLog::get_entries(self: AuditLog) -> Array[AuditEntry] {
+///|
+pub fn AuditLog::get_entries(self : AuditLog) -> Array[AuditEntry] {
   self.entries
+}
+
+///|
+test "PermissionValidator can_view_balance" {
+  let perms : Array[Permission] = [ViewBalance]
+  let validator = PermissionValidator::new(perms)
+  assert_true(validator.can_view_balance())
+  assert_false(validator.can_view_transactions())
+}
+
+///|
+test "PermissionValidator can_spend" {
+  let perms : Array[Permission] = [SpendMax(1.5)]
+  let validator = PermissionValidator::new(perms)
+  assert_true(validator.can_spend(1.0))
+  assert_true(validator.can_spend(1.5))
+  assert_false(validator.can_spend(2.0))
+  assert_eq(validator.get_spend_limit(), 1.5)
+}
+
+///|
+test "PermissionValidator multiple permissions" {
+  let perms : Array[Permission] = [ViewBalance, ViewTransactions, SpendMax(0.5)]
+  let validator = PermissionValidator::new(perms)
+  assert_true(validator.can_view_balance())
+  assert_true(validator.can_view_transactions())
+  assert_true(validator.can_spend(0.3))
+  assert_false(validator.can_spend(1.0))
+  assert_eq(validator.get_spend_limit(), 0.5)
+}
+
+///|
+test "PermissionValidator can_perform" {
+  let perms : Array[Permission] = [ViewBalance, SpendMax(1.0)]
+  let validator = PermissionValidator::new(perms)
+  assert_true(validator.can_perform(ViewBalance))
+  assert_true(validator.can_perform(Spend(0.5)))
+  assert_false(validator.can_perform(ViewTransactions))
+  assert_false(validator.can_perform(Spend(2.0)))
+}
+
+///|
+test "Session is_expired" {
+  let session_no_expiry = Session::{
+    id: "test1",
+    wallet_name: "wallet1",
+    permissions: [],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  assert_false(session_no_expiry.is_expired(2000UL))
+  assert_false(session_no_expiry.is_expired(999999999UL))
+
+  let session_expired = Session::{
+    id: "test2",
+    wallet_name: "wallet1",
+    permissions: [],
+    created_at: 1000UL,
+    expires_at: Some(2000UL),
+  }
+  assert_false(session_expired.is_expired(1999UL))
+  assert_true(session_expired.is_expired(2000UL))
+  assert_true(session_expired.is_expired(3000UL))
+}
+
+///|
+test "Session time_remaining" {
+  let session = Session::{
+    id: "test",
+    wallet_name: "wallet1",
+    permissions: [],
+    created_at: 1000UL,
+    expires_at: Some(5000UL),
+  }
+  assert_eq(session.time_remaining(2000UL), Some(3000UL))
+  assert_eq(session.time_remaining(5000UL), None)
+  assert_eq(session.time_remaining(6000UL), None)
+
+  let no_expiry = Session::{
+    id: "test2",
+    wallet_name: "wallet1",
+    permissions: [],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  assert_eq(no_expiry.time_remaining(2000UL), None)
+}
+
+///|
+test "SessionStore remove_expired_sessions" {
+  let store = SessionStore::new()
+  ignore(store.create_session("s1", "wallet1", [], 100UL, Some(200UL)))
+  ignore(store.create_session("s2", "wallet1", [], 100UL, Some(500UL)))
+  ignore(store.create_session("s3", "wallet1", [], 100UL, None))
+
+  let expired = store.remove_expired_sessions(300UL)
+  assert_eq(expired.length(), 1)
+  assert_eq(expired[0], "s1")
+
+  assert_eq(store.list_sessions().length(), 2)
+  assert_true(store.get_session("s1") is None)
+  assert_true(store.get_session("s2") is Some(_))
+  assert_true(store.get_session("s3") is Some(_))
+}
+
+///|
+test "SessionStore list_active_sessions" {
+  let store = SessionStore::new()
+  ignore(store.create_session("s1", "wallet1", [], 100UL, Some(200UL)))
+  ignore(store.create_session("s2", "wallet1", [], 100UL, Some(500UL)))
+  ignore(store.create_session("s3", "wallet1", [], 100UL, None))
+
+  let active = store.list_active_sessions(300UL)
+  assert_eq(active.length(), 2)
 }
