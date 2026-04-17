@@ -367,6 +367,15 @@ moonkey/
 
 ## Changelog (变更日志)
 
+### v0.1.9 (2026-04-17) - Critical Bug Fixes
+- **FIXED**: Int overflow in string_to_int for large numbers
+  - Changed return type from Int to Int64 to handle numbers > 2^31
+  - Fixed UInt64 parsing for expires_at timestamps
+  - Fixed deprecated to_uint64() warning (use reinterpret_as_uint64)
+- **FIXED**: Session ID generation out-of-bounds access
+  - Added modulo operation to ensure index is within character string bounds
+- **NEW**: Added extract_optnum test for large number parsing
+
 ### v0.1.8 (2026-04-17) - Test Coverage Improvement
 - **NEW**: Added 18 comprehensive unit tests
   - WalletStore operations tests
@@ -456,7 +465,7 @@ moonkey/
 
 Each phase is complete when:
 1. ✅ 所有 CLI 命令可用
-2. ⚠️ 单元测试覆盖率 > 80% (当前 ~45%)
+2. ⚠️ 单元测试覆盖率 > 80% (当前 ~50%)
 3. ✅ `moon check` 无错误
-4. ✅ `moon test` 全部通过 (当前 38/38)
+4. ✅ `moon test` 全部通过 (当前 39/39)
 5. ❌ 安全审查通过 (Phase 1, 3) - 未进行

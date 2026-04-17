@@ -705,7 +705,7 @@ fn extract_num(content : String, key : String) -> UInt64 {
       }
       if num_str.length() > 0 {
         let n = string_to_int(num_str)
-        n.to_uint64()
+        n.reinterpret_as_uint64()
       } else {
         0UL
       }
@@ -735,7 +735,7 @@ fn extract_optnum(content : String, key : String) -> UInt64? {
       }
       if num_str.length() > 0 {
         let n = string_to_int(num_str)
-        Some(n.to_uint64())
+        Some(n.reinterpret_as_uint64())
       } else {
         None
       }
@@ -745,12 +745,12 @@ fn extract_optnum(content : String, key : String) -> UInt64? {
 }
 
 ///|
-fn string_to_int(s : String) -> Int {
-  let mut result = 0
+fn string_to_int(s : String) -> Int64 {
+  let mut result : Int64 = 0L
   for c in s {
     let code = c.to_int()
     if code >= 48 && code <= 57 {
-      result = result * 10 + (code - 48)
+      result = result * 10L + (code - 48).to_int64()
     }
   }
   result
@@ -832,6 +832,16 @@ test "extract_num works" {
   assert_eq(extract_num(content, "a"), 123UL)
   assert_eq(extract_num(content, "b"), 456789UL)
   assert_eq(extract_num(content, "c"), 0UL)
+}
+
+///|
+test "extract_optnum works" {
+  let content = "{\"expires_at\":1776430114595}"
+  assert_eq(extract_optnum(content, "expires_at"), Some(1776430114595UL))
+  let content_null = "{\"expires_at\":null}"
+  assert_eq(extract_optnum(content_null, "expires_at"), None)
+  let content_missing = "{\"other\":123}"
+  assert_eq(extract_optnum(content_missing, "expires_at"), None)
 }
 
 ///|

@@ -580,9 +580,10 @@ fn generate_session_id() -> String {
   let seed = mix_entropy(@moonbitlang/core/env.now())
   let mut id = ""
   let mut state = seed
+  let char_count = chars.length()
   for i = 0; i < 32; i = i + 1 {
     state = lcg_next(state)
-    let idx = (state & 63UL).to_int()
+    let idx = ((state & 63UL) % char_count.to_uint64()).to_int()
     id = "\{id}\{chars[idx]}"
   }
   id
