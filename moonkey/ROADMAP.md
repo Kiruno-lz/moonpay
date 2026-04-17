@@ -309,9 +309,18 @@ Phase 7 (Advanced) - ❌ NOT STARTED
 
 ### ⚠️ Security Notes (安全注意事项)
 
-1. **Address Generation** - 当前 `generate_address()` 只是占位实现，不是密码学安全的
-2. **No Private Key Encryption** - AES-256-GCM 加密是 stub，需要完善
-3. **No Secure Memory Wipe** - 私钥在内存中不会自动清除
+1. **Address Generation** - ⚠️ IMPROVED (但仍然是 stub)
+   - 当前使用 LCG (线性同余生成器) + entropy mixing
+   - 仅用于演示，**不适用于生产环境**
+   - 需要 secp256k1 C FFI 实现真正的密钥派生
+
+2. **Session ID Generation** - ⚠️ IMPROVED (但仍然是 stub)
+   - 当前使用 LCG + entropy mixing
+   - 仅用于演示，**不适用于生产环境**
+   - 需要 HMAC-based token 生成
+
+3. **No Private Key Encryption** - AES-256-GCM 加密是 stub，需要 C FFI 实现
+4. **No Secure Memory Wipe** - 私钥在内存中不会自动清除
 
 ---
 
@@ -356,6 +365,14 @@ moonkey/
 ---
 
 ## Changelog (变更日志)
+
+### v0.1.7 (2026-04-17) - Security Improvements
+- **IMPROVED**: Address and session ID generation
+  - Added LCG (Linear Congruential Generator) for better randomness
+  - Added entropy mixing function for improved unpredictability
+  - Added security warnings in code comments
+- **NOTE**: These are still stubs, not suitable for production use
+- **REQUIRED**: Real implementation needs secp256k1 C FFI
 
 ### v0.1.6 (2026-04-17) - Audit Log Cleanup
 - **FIXED**: Audit Log empty entries issue

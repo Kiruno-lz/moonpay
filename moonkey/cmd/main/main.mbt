@@ -559,11 +559,15 @@ fn get_flag(args : Array[String], flag : String, default : String) -> String {
 
 ///|
 fn generate_address() -> String {
+  // WARNING: This is NOT cryptographically secure.
+  // For production, use secp256k1 key derivation via C FFI.
   let hex_chars = "0123456789abcdef"
-  let n = @moonbitlang/core/env.now()
+  let seed = mix_entropy(@moonbitlang/core/env.now())
   let mut addr = "0x"
-  for i in 0..<40 {
-    let idx = ((n >> i) & 15UL).to_int()
+  let mut state = seed
+  for i = 0; i < 40; i = i + 1 {
+    state = lcg_next(state)
+    let idx = (state & 15UL).to_int()
     addr = "\{addr}\{hex_chars[idx]}"
   }
   addr
@@ -571,14 +575,41 @@ fn generate_address() -> String {
 
 ///|
 fn generate_session_id() -> String {
+  // WARNING: For production, use HMAC-based session token generation.
   let chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-  let n = @moonbitlang/core/env.now()
+  let seed = mix_entropy(@moonbitlang/core/env.now())
   let mut id = ""
-  for i in 0..<32 {
-    let idx = ((n >> i) & 63UL).to_int()
+  let mut state = seed
+  for i = 0; i < 32; i = i + 1 {
+    state = lcg_next(state)
+    let idx = (state & 63UL).to_int()
     id = "\{id}\{chars[idx]}"
   }
   id
+}
+
+///|
+/// Simple entropy mixing using hash-like operations
+fn mix_entropy(base : UInt64) -> UInt64 {
+  let mut h = base
+  h = h ^ (h << 13)
+  h = h ^ (h >> 7)
+  h = h ^ (h << 17)
+  let prime : UInt64 = 6364136223846793005UL
+  h = h * prime
+  h = h ^ (h >> 30)
+  h
+}
+
+///|
+/// Linear Congruential Generator for pseudo-random sequence
+fn lcg_next(state : UInt64) -> UInt64 {
+  // x_{n+1} = (a * x_n + c) mod m
+  // Using parameters from Numerical Recipes
+  let a : UInt64 = 1664525UL
+  let c : UInt64 = 1013904223UL
+  let m : UInt64 = 0xFFFFFFFFUL // 2^32
+  (a * state + c) & m
 }
 
 ///|
