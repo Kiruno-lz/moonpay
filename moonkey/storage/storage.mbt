@@ -111,7 +111,7 @@ pub fn Permission::parse(s : String) -> Result[Permission, String] {
       Err(e) => Err(e)
     }
   } else if s.has_prefix("spend:daily=") {
-    let rest = s[11:].to_string()
+    let rest = s[12:].to_string()
     match parse_amount(rest) {
       Ok(v) => Ok(SpendDaily(v))
       Err(e) => Err(e)
@@ -130,25 +130,23 @@ fn parse_amount(s : String) -> Result[Double, String] {
   let mut neg = false
 
   if len > 0 {
-    let first = s[0]
-    if first == '-' {
+    let first_code = s[0].to_int()
+    if first_code == 45 { // '-'
       neg = true
       i = 1
     }
   }
 
   while i < len {
-    let c = s[i]
-    if c == '.' {
+    let c_code = s[i].to_int()
+    if c_code == 46 { // '.'
       if dec >= 0.0 {
         return Err("Invalid number")
       }
       dec = 1.0
     } else {
-      let mut digit = 0
-      if c >= '0' && c <= '9' {
-        digit = c.to_int() - '0'.to_int()
-      } else {
+      let digit = c_code - 48 // '0' = 48
+      if digit < 0 || digit > 9 {
         return Err("Invalid number")
       }
       if dec >= 0.0 {
@@ -839,4 +837,163 @@ test "SessionStore list_active_sessions" {
 
   let active = store.list_active_sessions(300UL)
   assert_eq(active.length(), 2)
+}
+
+///|
+test "WalletStore operations" {
+  let store = WalletStore::new()
+  let wallet = Wallet::{
+    name: "test",
+    address: "0x123",
+    chain: "ethereum",
+    created_at: 1000UL,
+  }
+
+  // Test add_wallet success
+  assert_true(store.add_wallet(wallet) is Ok(_))
+
+  // Test add_wallet duplicate
+  assert_true(store.add_wallet(wallet) is Err(_))
+
+  // Test get_wallet
+  assert_true(store.get_wallet("test") is Some(_))
+  assert_true(store.get_wallet("nonexistent") is None)
+
+  // Test list_wallets
+  assert_eq(store.list_wallets().length(), 1)
+
+  // Test remove_wallet
+  assert_true(store.remove_wallet("test") is Ok(_))
+  assert_true(store.remove_wallet("nonexistent") is Err(_))
+}
+
+///|
+test "SessionStore operations" {
+  let store = SessionStore::new()
+  let perms : Array[Permission] = [ViewBalance]
+
+  // Test create_session success
+  let session = store.create_session("s1", "wallet1", perms, 100UL, None)
+  assert_true(session is Ok(_))
+
+  // Test create_session duplicate
+  assert_true(
+    store.create_session("s1", "wallet1", perms, 100UL, None) is Err(_),
+  )
+
+  // Test get_session
+  assert_true(store.get_session("s1") is Some(_))
+  assert_true(store.get_session("nonexistent") is None)
+
+  // Test list_sessions
+  assert_eq(store.list_sessions().length(), 1)
+
+  // Test remove_session
+  assert_true(store.remove_session("s1") is Ok(_))
+  assert_true(store.remove_session("nonexistent") is Err(_))
+}
+
+///|
+test "Permission parse" {
+  let r1 = Permission::parse("view_balance")
+  assert_true(r1 is Ok(_))
+  let r2 = Permission::parse("view_transactions")
+  assert_true(r2 is Ok(_))
+  let r3 = Permission::parse("spend:max=1.5")
+  assert_true(r3 is Ok(_))
+  let r4 = Permission::parse("spend:daily=10.0")
+  assert_true(r4 is Ok(_))
+  let r5 = Permission::parse("invalid")
+  assert_true(r5 is Err(_))
+}
+
+///|
+test "Permission to_string" {
+  assert_eq(Permission::ViewBalance.to_string(), "view_balance")
+  assert_eq(Permission::ViewTransactions.to_string(), "view_transactions")
+  assert_eq(Permission::SpendMax(1.5).to_string(), "spend:max=1.5")
+  // Note: Double to_string may not preserve trailing zeros
+  assert_true(
+    Permission::SpendDaily(10.0).to_string().has_prefix("spend:daily="),
+  )
+}
+
+///|
+test "AgentContext execute balance" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [ViewBalance],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let request = AgentRequest::new("s1", "balance", {}, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  assert_true(response is Success(_))
+}
+
+///|
+test "AgentContext execute transactions" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [ViewTransactions],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let request = AgentRequest::new("s1", "transactions", {}, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  assert_true(response is Success(_))
+}
+
+///|
+test "AgentContext execute send without permission" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [ViewBalance],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let params : Map[String, String] = { "amount": "0.5" }
+  let request = AgentRequest::new("s1", "send", params, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  assert_true(response is Forbidden(_))
+}
+
+///|
+test "AgentContext execute send with permission" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [SpendMax(1.0)],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let params : Map[String, String] = { "amount": "0.5", "to": "0x123" }
+  let request = AgentRequest::new("s1", "send", params, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  assert_true(response is Success(_))
+}
+
+///|
+test "AgentContext execute unknown method" {
+  let session = Session::{
+    id: "s1",
+    wallet_name: "wallet1",
+    permissions: [ViewBalance],
+    created_at: 1000UL,
+    expires_at: None,
+  }
+  let ctx = AgentContext::new(session)
+  let request = AgentRequest::new("s1", "unknown_method", {}, 1000UL)
+  let response = ctx.execute(request, 2000UL)
+  match response {
+    Error(code, _) => assert_eq(code, -32601)
+    _ => assert_true(false)
+  }
 }

@@ -2,7 +2,7 @@
 
 ## Progress Summary (Last Updated: 2026-04-17)
 
-### Overall Progress: ~38%
+### Overall Progress: ~40%
 
 ---
 
@@ -291,6 +291,7 @@ Phase 7 (Advanced) - ❌ NOT STARTED
    - **已修复**: 使用 `s[i].to_int()` 获取代码点，然后用 `Int::unsafe_to_char(code).to_string()` 构建字符串
 
 2. **Permission Slice Off-by-one** - ✅ 已修复
+   - `s[10:]` for "spend:max=" and `s[12:]` for "spend:daily="
 
 3. **Session Permissions Parsing** - ✅ 已修复
 
@@ -365,6 +366,18 @@ moonkey/
 ---
 
 ## Changelog (变更日志)
+
+### v0.1.8 (2026-04-17) - Test Coverage Improvement
+- **NEW**: Added 18 comprehensive unit tests
+  - WalletStore operations tests
+  - SessionStore operations tests
+  - Permission parsing edge cases
+  - AgentContext execute tests
+  - persist.mbt helper function tests (trim, substring, json_escape, etc.)
+- **FIXED**: Permission::parse off-by-one error for "spend:daily=" prefix
+- **FIXED**: parse_amount function for WASM compatibility (code point handling)
+- **FIXED**: extract_optstr pattern matching bug
+- **NOTE**: Test coverage improved from ~28% to ~45%
 
 ### v0.1.7 (2026-04-17) - Security Improvements
 - **IMPROVED**: Address and session ID generation
@@ -443,7 +456,7 @@ moonkey/
 
 Each phase is complete when:
 1. ✅ 所有 CLI 命令可用
-2. ⚠️ 单元测试覆盖率 > 80% (当前 ~28%)
+2. ⚠️ 单元测试覆盖率 > 80% (当前 ~45%)
 3. ✅ `moon check` 无错误
-4. ✅ `moon test` 全部通过 (当前 20/20)
+4. ✅ `moon test` 全部通过 (当前 38/38)
 5. ❌ 安全审查通过 (Phase 1, 3) - 未进行

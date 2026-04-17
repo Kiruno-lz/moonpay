@@ -668,17 +668,17 @@ fn extract_str_or_default(
 
 ///|
 fn extract_optstr(content : String, key : String) -> String? {
-  let pattern = key + "\":"
+  let pattern = key + "\":\""
   match find_literal(content, pattern) {
     Some(p) => {
       let rest = substring(content, p + pattern.length(), content.length())
       let first_code = if rest.length() > 0 { rest[0].to_int() } else { 0 }
-      if first_code == 110 {
+      if first_code == 110 { // 'n' for null
         return None
       }
       match find_char(rest, 34) {
         Some(e) => {
-          let inner = substring(rest, 1, e)
+          let inner = substring(rest, 0, e)
           Some(unescape_json(inner))
         }
         None => None
@@ -781,4 +781,77 @@ test "split works" {
   assert_eq(trim(result[0]), "\"a\"")
   assert_eq(trim(result[1]), "\"b\"")
   assert_eq(trim(result[2]), "\"c\"")
+}
+
+///|
+test "trim works" {
+  assert_eq(trim("  hello  "), "hello")
+  assert_eq(trim("\thello\t"), "hello")
+  assert_eq(trim("hello"), "hello")
+  assert_eq(trim("   "), "")
+}
+
+///|
+test "substring works" {
+  assert_eq(substring("hello world", 0, 5), "hello")
+  assert_eq(substring("hello world", 6, 11), "world")
+  assert_eq(substring("hello", 0, 0), "")
+  assert_eq(substring("hello", 5, 10), "")
+  assert_eq(substring("", 0, 5), "")
+}
+
+///|
+test "json_escape works" {
+  assert_eq(json_escape("hello"), "hello")
+  assert_eq(json_escape("a\"b"), "a\\\"b")
+  assert_eq(json_escape("a\\b"), "a\\\\b")
+  assert_eq(json_escape("a\nb"), "a\\nb")
+  assert_eq(json_escape("a\tb"), "a\\tb")
+}
+
+///|
+test "unescape_json works" {
+  assert_eq(unescape_json("hello"), "hello")
+  assert_eq(unescape_json("a\\\"b"), "a\"b")
+  assert_eq(unescape_json("a\\\\b"), "a\\b")
+  assert_eq(unescape_json("a\\nb"), "a\nb")
+  assert_eq(unescape_json("a\\tb"), "a\tb")
+}
+
+///|
+test "extract_optstr works" {
+  let content = "{\"name\":\"test\",\"optional\":null,\"other\":\"value\"}"
+  assert_eq(extract_optstr(content, "name"), Some("test"))
+  assert_eq(extract_optstr(content, "optional"), None)
+  assert_eq(extract_optstr(content, "other"), Some("value"))
+}
+
+///|
+test "extract_num works" {
+  let content = "{\"a\":123,\"b\":456789}"
+  assert_eq(extract_num(content, "a"), 123UL)
+  assert_eq(extract_num(content, "b"), 456789UL)
+  assert_eq(extract_num(content, "c"), 0UL)
+}
+
+///|
+test "string_to_int works" {
+  assert_eq(string_to_int("123"), 123)
+  assert_eq(string_to_int("0"), 0)
+  assert_eq(string_to_int("456789"), 456789)
+}
+
+///|
+test "sanename works" {
+  assert_eq(sanename("test-wallet"), "test-wallet")
+  assert_eq(sanename("test wallet"), "test_wallet")
+  assert_eq(sanename("test@wallet!"), "test_wallet_")
+  assert_eq(sanename(""), "unnamed")
+}
+
+///|
+test "uint64_to_string works" {
+  assert_eq(uint64_to_string(0UL), "0")
+  assert_eq(uint64_to_string(123UL), "123")
+  assert_eq(uint64_to_string(1000000UL), "1000000")
 }
