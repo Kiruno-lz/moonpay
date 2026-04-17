@@ -1,3 +1,8 @@
+import {
+  "username/moonkey/storage",
+  "moonbitlang/core/env",
+}
+
 options(
   "is-main": true,
 )
