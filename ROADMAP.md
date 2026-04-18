@@ -383,3 +383,141 @@ moonkey/
 - 创建 GOAL.md 和 ROADMAP.md
 - 实现基础的 CLI 框架和帮助输出
 - 添加密码学和钱包的 stub 数据结构
+
+---
+
+## Phase 1.5: Architecture Refactoring (2026-04-18)
+
+### 背景
+原 `cmd/main/main.mbt` 为 869行的单文件，存在以下问题：
+1. 代码组织混乱 - 所有功能挤在一个文件
+2. 密码学实现使用LCG - 不安全
+3. 交易仅为模拟 - 无法真正发送到测试网
+
+### 架构拆分计划
+
+#### 目标结构
+```
+moonkey/
+├── moon.mod.json           # 模块配置
+├── cmd/
+│   ├── main/             # CLI入口 (保留)
+│   │   ├── moon.pkg      
+│   │   └── main.mbt      # 路由入口 (~100行)
+│   ├── wallet/          # 钱包处理
+│   │   ├── moon.pkg     
+│   │   └── wallet.mbt    # handle_wallet
+│   ├── session/          # Session处理
+│   │   ├── moon.pkg     
+│   │   └── session.mbt  # handle_session
+│   ├── tx/              # 交易处理 (将改进)
+│   │   ├── moon.pkg     
+│   │   └── tx.mbt      # handle_tx + RPC
+│   ├── crypto/          # 加密原语 (新增)
+│   │   ├── moon.pkg     
+│   │   ├── secp256k1.mbt # secp256k1实现 (纯MoonBit)
+│   │   └── keccak.mbt  # Keccak256哈希
+│   ├── rpc/            # JSON-RPC客户端 (新增)
+│   │   ├── moon.pkg    
+│   │   └── eth_rpc.mbt # Ethereum RPC
+│   ├── agent/          # Agent协议
+│   │   ├── moon.pkg    
+│   │   └── agent.mbt  # handle_agent
+│   ├── audit/          # 审计日志
+│   │   ├── moon.pkg   
+│   │   └── audit.mbt # handle_audit
+│   └── utils/          # 通用工具
+│       ├── moon.pkg   
+│       ├── parse.mbt  # 参数解析
+│       └── format.mbt # 格式化
+└── storage/            # 现有存储模块
+    ├── moon.pkg       #
+    ├── storage.mbt   # 类型定义
+    └── persist.mbt   # 持久化
+```
+
+#### 依赖关系
+```
+cmd/main (入口)
+  ├── cmd/wallet  → storage
+  ├── cmd/session → storage  
+  ├── cmd/tx     → storage + cmd/crypto + cmd/rpc
+  ├── cmd/crypto → (独立)
+  ├── cmd/rpc    → moonbitlang/x/* (可选)
+  ├── cmd/agent  → storage
+  ├── cmd/audit → storage
+  └── cmd/utils  → (独立)
+```
+
+#### 实施步骤
+
+**Step 1: 创建子包骨架**
+- 创建各子包的 moon.pkg 文件
+- 验证包依赖正确
+
+**Step 2: 移动代码**
+- 从 main.mbt 移动 handle_* 函数到对应子包
+- 保持接口不变
+
+**Step 3: 实现 crypto 包**
+- 实现 secp256k1 椭圆曲线运算
+- 实现 ECDSA 签名
+- 实现 Keccak256 哈希
+- 实现 RIPEMD-160 (地址)
+
+**Step 4: 实现 rpc 包**
+- 实现 JSON-RPC 客户端
+- 支持 eth_getBalance
+- 支持 eth_getTransactionCount
+- 支持 eth_sendRawTransaction
+
+**Step 5: 更新 tx 包**
+- 集成真实签名
+- 集成 RPC 广播
+
+### secp256k1 纯 MoonBit 实现规格
+
+#### 需要实现的算法
+| 算法 | 用途 | 状态 |
+|------|------|------|
+| secp256k1_curve_ops | 点加/倍点/乘法 | TODO |
+| ecdsa_sign | 交易签名 | TODO |
+| ecdsa_verify | 签名验证 | TODO |
+| keccak256 | 交易哈希 | TODO |
+| ripemd160 | 地址生成 | TODO |
+| mod_inverse | 模逆元 | TODO |
+
+#### 技术挑战
+- MoonBit 整数范围受限 (无原生BigInt)
+- 需要模拟大数运算
+- 模逆元计算 (扩展欧几里得)
+
+### JSON-RPC 接口规格
+
+#### 支持的方法
+```moonbit
+pub enum RpcMethod {
+  GetBalance(address: String, block: String?)
+  GetTransactionCount(address: String, block: String?)
+  SendRawTransaction(signed_tx: String)
+  Call(to: String, data: String, block: String?)
+}
+
+pub enum RpcResponse {
+  Success(result: String)
+  Error(code: Int, message: String)
+}
+```
+
+### 测试计划
+1. 使用测试网地址验证 RPC 连接
+2. 使用已知私钥测试签名
+3. 使用小额交易测试广播
+
+### 预估时间
+- Step 1-2: 1-2小时
+- Step 3: 4-8小时 (核心密码学)
+- Step 4: 1-2小时  
+- Step 5: 1小时
+
+**状态: NOT STARTED**
