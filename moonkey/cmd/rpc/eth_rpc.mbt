@@ -9,15 +9,12 @@ pub struct RpcClient {
 
 ///|
 pub fn RpcClient::new(url : String) -> RpcClient {
-  RpcClient::{ url }
+  RpcClient::{ url, }
 }
 
 ///|
 /// Get balance for an address
-pub fn RpcClient::get_balance(
-  self : RpcClient,
-  address : String,
-) -> String? {
+pub fn RpcClient::get_balance(self : RpcClient, address : String) -> String? {
   // TODO: Implement JSON-RPC call
   // Method: eth_getBalance
   None

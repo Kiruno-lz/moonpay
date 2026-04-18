@@ -1,0 +1,173 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/moonkey/storage"
+
+// Values
+pub fn substring(String, Int, Int) -> String
+
+// Errors
+
+// Types and methods
+pub enum Action {
+  ViewBalance
+  ViewTransactions
+  Spend(Double)
+}
+
+pub struct AgentContext {
+  session : Session
+  validator : PermissionValidator
+}
+pub fn AgentContext::authenticate(String, SessionStore, UInt64) -> Result[Self, AgentResponse]
+pub fn AgentContext::check_permission(Self, Action) -> Result[Unit, AgentResponse]
+pub fn AgentContext::execute(Self, AgentRequest, UInt64) -> AgentResponse
+pub fn AgentContext::new(Session) -> Self
+
+pub(all) struct AgentRequest {
+  session_id : String
+  op : String
+  params : Map[String, String]
+  timestamp : UInt64
+  signature : String?
+}
+pub fn AgentRequest::new(String, String, Map[String, String], UInt64) -> Self
+
+pub enum AgentResponse {
+  Success(Map[String, String])
+  Error(Int, String)
+  Forbidden(String)
+  Unauthorized(String)
+}
+pub fn AgentResponse::is_success(Self) -> Bool
+pub fn AgentResponse::to_string(Self) -> String
+
+pub struct AuditEntry {
+  timestamp : UInt64
+  action : String
+  wallet : String?
+  details : Map[String, String]
+}
+
+pub struct AuditLog {
+  mut entries : Array[AuditEntry]
+}
+pub fn AuditLog::append(Self, AuditEntry) -> Unit
+pub fn AuditLog::compact(Self) -> Int
+pub fn AuditLog::get_entries(Self) -> Array[AuditEntry]
+pub fn AuditLog::log_action(Self, UInt64, String, String?, Map[String, String]) -> Unit
+pub fn AuditLog::new() -> Self
+pub fn AuditLog::remove_invalid_entries(Self) -> Int
+
+pub struct Config {
+  version : String
+  data_dir : String
+  default_wallet : String?
+}
+pub fn Config::default() -> Self
+
+pub enum Permission {
+  SpendMax(Double)
+  SpendDaily(Double)
+  ViewBalance
+  ViewTransactions
+}
+pub fn Permission::parse(String) -> Result[Self, String]
+pub fn Permission::to_string(Self) -> String
+
+pub struct PermissionValidator {
+  permissions : Array[Permission]
+}
+pub fn PermissionValidator::can_perform(Self, Action) -> Bool
+pub fn PermissionValidator::can_spend(Self, Double) -> Bool
+pub fn PermissionValidator::can_view_balance(Self) -> Bool
+pub fn PermissionValidator::can_view_transactions(Self) -> Bool
+pub fn PermissionValidator::get_spend_limit(Self) -> Double
+pub fn PermissionValidator::new(Array[Permission]) -> Self
+
+pub struct Persistence {
+  data_dir : String
+}
+pub fn Persistence::init(Self) -> Result[Unit, String]
+pub fn Persistence::load_audit_log(Self) -> AuditLog
+pub fn Persistence::load_session_store(Self) -> SessionStore
+pub fn Persistence::load_wallet_store(Self) -> WalletStore
+pub fn Persistence::new(String) -> Self
+pub fn Persistence::remove_expired_sessions(Self, Array[String]) -> Array[String]
+pub fn Persistence::remove_session(Self, String) -> Result[Unit, String]
+pub fn Persistence::remove_wallet(Self, String) -> Result[Unit, String]
+pub fn Persistence::save_audit_log(Self, AuditLog) -> Result[Unit, String]
+pub fn Persistence::save_session(Self, Session) -> Result[Unit, String]
+pub fn Persistence::save_wallet(Self, Wallet) -> Result[Unit, String]
+
+pub struct RpcConfig {
+  url : String
+  chain_id : UInt64
+}
+pub fn RpcConfig::default() -> Self
+
+pub struct Session {
+  id : String
+  wallet_name : String
+  permissions : Array[Permission]
+  created_at : UInt64
+  expires_at : UInt64?
+}
+pub fn Session::is_expired(Self, UInt64) -> Bool
+pub fn Session::time_remaining(Self, UInt64) -> UInt64?
+
+pub struct SessionStore {
+  sessions : Map[String, Session]
+}
+pub fn SessionStore::create_session(Self, String, String, Array[Permission], UInt64, UInt64?) -> Result[Session, String]
+pub fn SessionStore::get_session(Self, String) -> Session?
+pub fn SessionStore::list_active_sessions(Self, UInt64) -> Array[Session]
+pub fn SessionStore::list_sessions(Self) -> Array[Session]
+pub fn SessionStore::new() -> Self
+pub fn SessionStore::remove_expired_sessions(Self, UInt64) -> Array[String]
+pub fn SessionStore::remove_session(Self, String) -> Result[Unit, String]
+
+pub struct SignedTransaction {
+  tx : Transaction
+  signature : String
+  raw_tx : String
+}
+
+pub(all) struct Transaction {
+  to : String
+  from : String
+  value : String
+  data : String
+  gas_limit : UInt64
+  gas_price : String
+  nonce : UInt64
+  chain_id : UInt64
+}
+pub fn Transaction::new(String, String, String) -> Self
+
+pub enum TxStatus {
+  Unsigned
+  Signed(String)
+  Broadcasted(String)
+  Failed(String)
+}
+pub fn TxStatus::to_string(Self) -> String
+
+pub(all) struct Wallet {
+  name : String
+  address : String
+  chain : String
+  created_at : UInt64
+}
+
+pub struct WalletStore {
+  wallets : Map[String, Wallet]
+}
+pub fn WalletStore::add_wallet(Self, Wallet) -> Result[Unit, String]
+pub fn WalletStore::get_wallet(Self, String) -> Wallet?
+pub fn WalletStore::list_wallets(Self) -> Array[Wallet]
+pub fn WalletStore::new() -> Self
+pub fn WalletStore::remove_wallet(Self, String) -> Result[Unit, String]
+
+// Type aliases
+
+// Traits
+

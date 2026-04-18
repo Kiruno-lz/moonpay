@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/moonkey/cmd/tx"
+
+import {
+  "username/moonkey/storage",
+}
+
+// Values
+pub fn handle_tx(Array[String], @storage.Persistence) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
+

@@ -17,17 +17,17 @@ pub fn generate_address() -> String {
   // Generate a random-looking key using entropy
   let entropy = @moonbitlang/core/env.now()
   let key = mix_entropy(entropy)
-  
+
   // Simulate public key derivation (in production: elliptic curve multiplication)
   // Use the entropy to derive a 64-character hex string (representing 32 bytes)
   let pubkey = derive_public_key(key)
-  
+
   // Hash to get address (in production: Keccak256 then take last 20 bytes)
   let addr_hash = keccak256(pubkey)
-  
+
   // Take last 40 hex chars (20 bytes) for Ethereum address
   let addr = addr_hash.substring(40 - 20, 40)
-  
+
   // Prepend 0x
   "0x" + addr
 }
@@ -89,7 +89,7 @@ fn keccak256(data : String) -> String {
   let mut hash = 0x6D79UL // Starting hash value
   for i in 0..<data.length() {
     let char = data[i].to_int()
-    hash = hash + (char.to_uint64() * 31UL)
+    hash = hash + char.to_uint64() * 31UL
     hash = hash ^ (hash >> 3)
     hash = hash * 0x9E3779B97UL
   }

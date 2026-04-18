@@ -1,0 +1,20 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/moonkey/cmd/rpc"
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct RpcClient {
+  url : String
+}
+pub fn RpcClient::get_balance(Self, String) -> String?
+pub fn RpcClient::get_transaction_count(Self, String) -> UInt64?
+pub fn RpcClient::new(String) -> Self
+pub fn RpcClient::send_raw_transaction(Self, String) -> String?
+
+// Type aliases
+
+// Traits
+

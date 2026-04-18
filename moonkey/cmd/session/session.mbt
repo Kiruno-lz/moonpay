@@ -69,8 +69,7 @@ fn handle_session_create(
   let id = @username/moonkey/cmd/crypto.generate_session_id()
   let now = @moonbitlang/core/env.now()
   let store = persist.load_session_store()
-  match
-    store.create_session(id, wallet_name, permissions, now, expires_at) {
+  match store.create_session(id, wallet_name, permissions, now, expires_at) {
     Ok(session) =>
       match persist.save_session(session) {
         Ok(_) => {
@@ -117,9 +116,7 @@ fn handle_session_list(
       println("No sessions found.")
     } else {
       println("No active sessions found.")
-      println(
-        "  (Use 'moonkey session list --all' to see expired sessions)",
-      )
+      println("  (Use 'moonkey session list --all' to see expired sessions)")
     }
   } else {
     println("Sessions:")
@@ -349,7 +346,11 @@ fn has_flag(args : Array[String], flag : String) -> Bool {
 }
 
 ///|
-fn get_session_flag(args : Array[String], flag : String, default : String) -> String {
+fn get_session_flag(
+  args : Array[String],
+  flag : String,
+  default : String,
+) -> String {
   let flag_len = flag.length()
   for i in 0..<args.length() {
     let arg = args[i]

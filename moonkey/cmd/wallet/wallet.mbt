@@ -144,16 +144,18 @@ fn handle_wallet_delete(
       match persist.remove_wallet(name) {
         Ok(_) => println("Deleted wallet: \{name}")
         Err(e) =>
-          println(
-            "Warning: Removed from store but failed to delete file: \{e}",
-          )
+          println("Warning: Removed from store but failed to delete file: \{e}")
       }
     Err(e) => println("Error: \{e}")
   }
 }
 
 ///|
-fn get_wallet_flag(args : Array[String], flag : String, default : String) -> String {
+fn get_wallet_flag(
+  args : Array[String],
+  flag : String,
+  default : String,
+) -> String {
   let flag_len = flag.length()
   for i in 0..<args.length() {
     let arg = args[i]

@@ -81,7 +81,11 @@ fn handle_audit_cleanup(
 }
 
 ///|
-fn get_audit_flag(args : Array[String], flag : String, default : String) -> String {
+fn get_audit_flag(
+  args : Array[String],
+  flag : String,
+  default : String,
+) -> String {
   let flag_len = flag.length()
   for i in 0..<args.length() {
     let arg = args[i]

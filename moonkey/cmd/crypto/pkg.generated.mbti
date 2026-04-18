@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "username/moonkey/cmd/crypto"
+
+// Values
+pub fn generate_address() -> String
+
+pub fn generate_session_id() -> String
+
+pub fn is_valid_eth_address(String) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
+

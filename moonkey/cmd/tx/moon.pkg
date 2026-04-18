@@ -5,5 +5,5 @@ import {
 }
 
 options(
-  "link": { "wasm": { "exports": [] } },
+  link: { "wasm": { "exports": [ ] } },
 )

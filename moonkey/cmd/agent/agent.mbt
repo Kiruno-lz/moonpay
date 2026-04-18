@@ -42,9 +42,7 @@ fn handle_agent_connect(
   let now = @moonbitlang/core/env.now()
   let store = persist.load_session_store()
   match
-    @username/moonkey/storage.AgentContext::authenticate(
-      session_id, store, now,
-    ) {
+    @username/moonkey/storage.AgentContext::authenticate(session_id, store, now) {
     Ok(ctx) => {
       println("Connected to session: \{session_id}")
       println("  Wallet: \{ctx.session.wallet_name}")
@@ -81,9 +79,7 @@ fn handle_agent_call(
   let now = @moonbitlang/core/env.now()
   let store = persist.load_session_store()
   match
-    @username/moonkey/storage.AgentContext::authenticate(
-      session_id, store, now,
-    ) {
+    @username/moonkey/storage.AgentContext::authenticate(session_id, store, now) {
     Ok(ctx) => {
       let params : Map[String, String] = {}
       let param_strs = get_agent_flag(args, "--param", "")
@@ -110,8 +106,7 @@ fn handle_agent_call(
         ignore(persist.save_audit_log(log))
       }
     }
-    Err(response) =>
-      println("Failed to authenticate: \{response.to_string()}")
+    Err(response) => println("Failed to authenticate: \{response.to_string()}")
   }
 }
 
@@ -153,7 +148,11 @@ fn format_duration(seconds : UInt64) -> String {
 }
 
 ///|
-fn get_agent_flag(args : Array[String], flag : String, default : String) -> String {
+fn get_agent_flag(
+  args : Array[String],
+  flag : String,
+  default : String,
+) -> String {
   let flag_len = flag.length()
   for i in 0..<args.length() {
     let arg = args[i]
