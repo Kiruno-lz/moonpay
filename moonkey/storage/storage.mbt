@@ -1095,3 +1095,179 @@ test "AuditEntry with no wallet" {
   let entries = log.get_entries()
   assert_eq(entries.length(), 1)
 }
+
+///|
+test "Config default values" {
+  let config = Config::default()
+  assert_eq(config.version, "0.1.0")
+  assert_eq(config.data_dir, "~/.moonkey")
+  assert_true(config.default_wallet is None)
+}
+
+///|
+test "Permission parse errors" {
+  assert_true(Permission::parse("invalid") is Err(_))
+  assert_true(Permission::parse("spend:max=abc") is Err(_))
+  assert_true(Permission::parse("") is Err(_))
+  assert_true(Permission::parse("view_balance extra") is Err(_))
+  assert_true(Permission::parse("spend:max=1.2.3") is Err(_))
+  assert_true(Permission::parse("spend:unknown") is Err(_))
+}
+
+///|
+test "Permission parse zero amount" {
+  let result = Permission::parse("spend:max=0")
+  match result {
+    Ok(SpendMax(amount)) => assert_eq(amount, 0.0)
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "Permission parse negative amounts" {
+  let result = Permission::parse("spend:max=-1.0")
+  match result {
+    Ok(SpendMax(amount)) => assert_true(amount < 0.0)
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "Permission to_string roundtrip" {
+  let view_balance = Permission::parse("view_balance")
+  match view_balance {
+    Ok(p) => assert_eq(p.to_string(), "view_balance")
+    _ => assert_true(false)
+  }
+  let spend = Permission::parse("spend:max=1.5")
+  match spend {
+    Ok(p) => assert_eq(p.to_string(), "spend:max=1.5")
+    _ => assert_true(false)
+  }
+  let daily = Permission::parse("spend:daily=10.0")
+  match daily {
+    Ok(p) => assert_true(p.to_string().has_prefix("spend:daily="))
+    _ => assert_true(false)
+  }
+}
+
+///|
+test "PermissionValidator empty permissions" {
+  let validator = PermissionValidator::new([])
+  assert_false(validator.can_view_balance())
+  assert_false(validator.can_view_transactions())
+  assert_false(validator.can_spend(0.1))
+  assert_false(validator.can_perform(ViewBalance))
+  assert_eq(validator.get_spend_limit(), 0.0)
+}
+
+///|
+test "PermissionValidator spend boundary" {
+  let validator = PermissionValidator::new([SpendMax(1.0)])
+  assert_true(validator.can_spend(1.0))
+  assert_true(validator.can_spend(0.999))
+  assert_false(validator.can_spend(1.001))
+}
+
+///|
+test "Session time_remaining boundary" {
+  let session = Session::{
+    id: "test",
+    wallet_name: "wallet1",
+    permissions: [],
+    created_at: 1000UL,
+    expires_at: Some(2000UL),
+  }
+  assert_eq(session.time_remaining(1999UL), Some(1UL))
+  assert_eq(session.time_remaining(2000UL), None)
+  assert_eq(session.time_remaining(2001UL), None)
+}
+
+///|
+test "SessionStore list_active_sessions all expired" {
+  let store = SessionStore::new()
+  ignore(store.create_session("s1", "w1", [], 100UL, Some(100UL)))
+  ignore(store.create_session("s2", "w1", [], 100UL, Some(200UL)))
+  let active = store.list_active_sessions(500UL)
+  assert_eq(active.length(), 0)
+}
+
+///|
+test "AgentResponse error codes" {
+  let error = AgentResponse::Error(-32600, "Invalid request")
+  assert_true(error.to_string().contains("-32600"))
+  let forbidden = AgentResponse::Forbidden("rate limited")
+  assert_true(forbidden.to_string().contains("rate limited"))
+  let unauthorized = AgentResponse::Unauthorized("expired")
+  assert_true(unauthorized.to_string().contains("expired"))
+}
+
+// =============================================================================
+// Transaction Types (Phase 2)
+// =============================================================================
+
+///|
+pub(all) struct Transaction {
+  to : String
+  from : String
+  value : String
+  data : String
+  gas_limit : UInt64
+  gas_price : String
+  nonce : UInt64
+  chain_id : UInt64
+}
+
+///|
+pub fn Transaction::new(
+  to : String,
+  from : String,
+  value : String,
+) -> Transaction {
+  Transaction::{
+    to,
+    from,
+    value,
+    data: "",
+    gas_limit: 21000UL,
+    gas_price: "0",
+    nonce: 0UL,
+    chain_id: 1UL,
+  }
+}
+
+///|
+pub enum TxStatus {
+  Unsigned
+  Signed(String)
+  Broadcasted(String)
+  Failed(String)
+}
+
+///|
+pub fn TxStatus::to_string(self : TxStatus) -> String {
+  match self {
+    Unsigned => "unsigned"
+    Signed(sig) => "signed(\{sig[0:16]}...)"
+    Broadcasted(hash) => "broadcasted(\{hash[0:16]}...)"
+    Failed(reason) => "failed: \{reason}"
+  }
+}
+
+///|
+pub struct SignedTransaction {
+  tx : Transaction
+  signature : String
+  raw_tx : String
+}
+
+///|
+pub struct RpcConfig {
+  url : String
+  chain_id : UInt64
+}
+
+///|
+pub fn RpcConfig::default() -> RpcConfig {
+  RpcConfig::{ url: "https://eth-mainnet.g.alchemy.com/v2/demo", chain_id: 1UL }
+}

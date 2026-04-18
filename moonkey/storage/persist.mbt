@@ -79,6 +79,22 @@ pub fn Persistence::save_wallet(
 }
 
 ///|
+pub fn Persistence::remove_wallet(
+  self : Persistence,
+  name : String,
+) -> Result[Unit, String] {
+  let wallets_dir = self.data_dir + "/wallets"
+  let filename = sanename(name)
+  let path = wallets_dir + "/" + filename + ".json"
+  try {
+    @moonbitlang/x/fs.remove_file(path)
+    Ok(())
+  } catch {
+    IOError(msg) => Err(msg)
+  }
+}
+
+///|
 fn make_wallet_json(wallet : Wallet) -> String {
   let esc_name = json_escape(wallet.name)
   let esc_addr = json_escape(wallet.address)
@@ -551,7 +567,7 @@ fn find_char(s : String, code : Int) -> Int? {
 }
 
 ///|
-fn substring(s : String, start : Int, end : Int) -> String {
+pub fn substring(s : String, start : Int, end : Int) -> String {
   let len = s.length()
   let actual_start = if start < 0 { 0 } else { start }
   let actual_end = if end > len { len } else { end }
@@ -883,4 +899,104 @@ test "find_char works" {
   assert_eq(find_char("", 97), None)
   assert_eq(find_char("abc", 97), Some(0))
   assert_eq(find_char("abc", 99), Some(2))
+}
+
+///|
+test "extract_str edge cases" {
+  let content = "{\"name\":\"test\",\"missing\":null}"
+  assert_eq(extract_str(content, "name"), "test")
+  assert_eq(extract_str(content, "missing"), "")
+  assert_eq(extract_str(content, "nonexistent"), "")
+}
+
+///|
+test "extract_str_or_default edge cases" {
+  let content = "{\"name\":\"test\",\"empty\":null}"
+  assert_eq(extract_str_or_default(content, "name", "default"), "test")
+  assert_eq(extract_str_or_default(content, "missing", "default"), "default")
+}
+
+///|
+test "split_by_comma_complex cases" {
+  let result = split_by_comma_outside_strings("\"a\",\"b\",\"c\"")
+  assert_eq(result.length(), 3)
+
+  let simple = "a,b,c"
+  let simple_result = split_by_comma_outside_strings(simple)
+  assert_eq(simple_result.length(), 3)
+}
+
+///|
+test "substring edge cases" {
+  assert_eq(substring("hello", -5, 10), "hello")
+  assert_eq(substring("hello", 0, 100), "hello")
+  assert_eq(substring("", 0, 10), "")
+}
+
+///|
+test "sanename special characters" {
+  assert_eq(sanename("hello-world"), "hello-world")
+  assert_eq(sanename("hello world"), "hello_world")
+  assert_eq(sanename("hello@world!"), "hello_world_")
+  assert_eq(sanename("Test123"), "Test123")
+  assert_eq(sanename("UPPER_CASE"), "UPPER_CASE")
+  assert_eq(sanename(""), "unnamed")
+}
+
+///|
+test "find_literal works" {
+  assert_eq(find_literal("hello world", "world"), Some(6))
+  assert_eq(find_literal("hello world", "hello"), Some(0))
+  assert_eq(find_literal("hello world", "xyz"), None)
+  assert_eq(find_literal("hello", "hello"), Some(0))
+  assert_eq(find_literal("abc", "abcd"), None)
+}
+
+///|
+test "find_literal edge cases" {
+  assert_eq(find_literal("", ""), Some(0))
+  assert_eq(find_literal("", "a"), None)
+  assert_eq(find_literal("abc", ""), Some(0))
+}
+
+///|
+test "unquote works" {
+  assert_eq(unquote("\"hello\""), "hello")
+  assert_eq(unquote("hello"), "hello")
+  assert_eq(unquote("\"\\\"quoted\\\"\""), "\"quoted\"")
+  assert_eq(unquote("\"\""), "")
+  assert_eq(unquote("\"\"x"), "\"\"x")
+}
+
+///|
+test "split_by_colon works" {
+  assert_eq(split_by_colon("\"key\":\"value\""), Some(("\"key\"", "\"value\"")))
+  assert_eq(split_by_colon("key:value"), Some(("key", "value")))
+  assert_eq(split_by_colon("no colon here"), None)
+  assert_eq(
+    split_by_colon("nested:\"a:b\":value"),
+    Some(("nested", "\"a:b\":value")),
+  )
+}
+
+///|
+test "split_by_colon edge cases" {
+  assert_eq(split_by_colon(":"), Some(("", "")))
+  assert_eq(split_by_colon("key:"), Some(("key", "")))
+  assert_eq(split_by_colon(":value"), Some(("", "value")))
+}
+
+///|
+test "uint64_to_string large numbers" {
+  assert_eq(uint64_to_string(9999999999UL), "9999999999")
+  assert_eq(uint64_to_string(10000000000UL), "10000000000")
+  assert_eq(uint64_to_string(1UL), "1")
+}
+
+///|
+test "string_to_int edge cases" {
+  assert_eq(string_to_int(""), 0L)
+  assert_eq(string_to_int("0"), 0L)
+  assert_eq(string_to_int("0001"), 1L)
+  assert_eq(string_to_int("12345"), 12345L)
 }

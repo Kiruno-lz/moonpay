@@ -2,7 +2,7 @@
 
 ## Progress Summary (Last Updated: 2026-04-17)
 
-### Overall Progress: ~42%
+### Overall Progress: ~48%
 
 ---
 
@@ -32,7 +32,7 @@
 - [x] 钱包创建命令 (`wallet create`)
 - [x] 钱包列表命令 (`wallet list`)
 - [x] 钱包删除命令 (`wallet delete`)
-- [ ] 钱包导入命令 (TODO)
+- [x] 钱包导入命令 (`wallet import`)
 - [ ] 余额查询 (ETH) (TODO)
 
 #### 1.5 本地存储 - ✅ DONE
@@ -284,21 +284,38 @@ Phase 7 (Advanced) - ❌ NOT STARTED
 
 ## Known Issues (已知问题)
 
-### ⚠️ Technical Debt (技术债务)
+### ✅ Fixed Issues (已修复问题)
 
-1. **MoonBit WASM String Indexing** - 已解决
+1. **Wallet Deletion Bug** - ✅ 已修复 (v0.1.11)
+   - 钱包删除时只从内存移除，文件未删除
+   - **修复**: 添加 `Persistence::remove_wallet()` 方法
+   - CLI `wallet delete` 现在正确删除磁盘文件
+
+2. **Duplicate substring() Function** - ✅ 已修复 (v0.1.11)
+   - main.mbt 和 persist.mbt 各有一份 substring 实现
+   - **修复**: 将 persist.mbt 的版本设为 public，统一使用
+
+3. **MoonBit WASM String Indexing** - ✅ 已修复
    - `s[i]` 在 WASM 模式下返回 `UInt16` (code point)，不是 `Char`
-   - **已修复**: 使用 `s[i].to_int()` 获取代码点，然后用 `Int::unsafe_to_char(code).to_string()` 构建字符串
+   - **修复**: 使用 `s[i].to_int()` 获取代码点，然后用 `Int::unsafe_to_char(code).to_string()` 构建字符串
 
-2. **Permission Slice Off-by-one** - ✅ 已修复
+4. **Permission Slice Off-by-one** - ✅ 已修复
    - `s[10:]` for "spend:max=" and `s[12:]` for "spend:daily="
 
-3. **Session Permissions Parsing** - ✅ 已修复
+5. **Session Permissions Parsing** - ✅ 已修复
 
-4. **Audit Log Empty Entries** - ✅ 已修复
+6. **Audit Log Empty Entries** - ✅ 已修复
    - `AuditLog::remove_invalid_entries()` - 移除 timestamp=0 或空 action 的条目
    - `AuditLog::compact()` - 移除重复条目
    - CLI: `moonkey audit cleanup` 命令
+
+7. **Int Overflow in string_to_int** - ✅ 已修复 (v0.1.9)
+   - 返回类型从 Int 改为 Int64，处理大于 2^31 的数字
+   - 使用 `reinterpret_as_uint64()` 替代废弃的 `to_uint64()`
+
+8. **Session ID Out-of-bounds** - ✅ 已修复 (v0.1.9)
+   - LCG 可能生成超出字符表范围的索引
+   - 添加模运算确保索引在有效范围内
 
 ### ❌ Missing Features (缺失功能)
 
@@ -366,6 +383,36 @@ moonkey/
 ---
 
 ## Changelog (变更日志)
+
+### v0.1.13 (2026-04-18) - Feature Additions
+- **NEW**: Wallet import command
+  - `moonkey wallet import --name <name> --address <address> [--chain <chain>]`
+  - Validates Ethereum address format (0x prefix + 40 hex chars)
+  - Records action in audit log
+- **NEW**: Session stats command
+  - `moonkey session stats [--wallet <name>]`
+  - Shows session counts by wallet
+- **NEW**: Audit log filtering
+  - `moonkey audit [--wallet <name>] [--type <prefix>]`
+  - Filter by wallet name and action type prefix
+- **Tests**: 69/69 passing
+
+### v0.1.12 (2026-04-17) - Test Coverage Improvement
+- **NEW**: Added 17 comprehensive unit tests
+  - persist.mbt: sanename, find_literal, unquote, split_by_colon, uint64_to_string, string_to_int edge cases
+  - storage.mbt: Permission parse errors, PermissionValidator edge cases, Session boundary tests, AgentResponse error codes
+- **Tests**: 69/69 passing
+- **Coverage**: storage.mbt ~95%, persist.mbt ~80%
+
+### v0.1.11 (2026-04-17) - Bug Fixes & Refactoring
+- **FIXED**: Wallet deletion now properly removes file from disk
+  - Added `Persistence::remove_wallet()` method
+  - Updated `wallet delete` command to call remove_wallet
+- **REFACTORED**: Deduplicated substring function
+  - Made persist.mbt's substring() public
+  - Removed duplicate from main.mbt
+  - Now uses centralized helper from storage package
+- **Tests**: 52/52 passing
 
 ### v0.1.10 (2026-04-17) - Test Coverage Improvement
 - **NEW**: Added 8 more comprehensive unit tests
@@ -473,7 +520,7 @@ moonkey/
 
 Each phase is complete when:
 1. ✅ 所有 CLI 命令可用
-2. ⚠️ 单元测试覆盖率 > 80% (当前 ~55%)
+2. ⚠️ 单元测试覆盖率 > 80% (当前 ~70% for storage模块)
 3. ✅ `moon check` 无错误
-4. ✅ `moon test` 全部通过 (当前 47/47)
+4. ✅ `moon test` 全部通过 (当前 69/69)
 5. ❌ 安全审查通过 (Phase 1, 3) - 未进行

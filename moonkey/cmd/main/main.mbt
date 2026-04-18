@@ -90,6 +90,49 @@ fn handle_wallet(
         Err(e) => println("Error: \{e}")
       }
     }
+    "import" => {
+      let name = get_flag(args, "--name", "")
+      let address = get_flag(args, "--address", "")
+      if name == "" {
+        println("Error: --name is required")
+        return
+      }
+      if address == "" {
+        println("Error: --address is required")
+        return
+      }
+      if !is_valid_eth_address(address) {
+        println("Error: Invalid Ethereum address format")
+        return
+      }
+      let chain = get_flag(args, "--chain", "ethereum")
+      let now = @moonbitlang/core/env.now()
+      let wallet = @username/moonkey/storage.Wallet::{
+        name,
+        address,
+        chain,
+        created_at: now,
+      }
+      let store = persist.load_wallet_store()
+      match store.add_wallet(wallet) {
+        Ok(_) =>
+          match persist.save_wallet(wallet) {
+            Ok(_) => {
+              let log = persist.load_audit_log()
+              log.log_action(now, "wallet.imported", Some(name), {
+                "chain": chain,
+                "address": address,
+              })
+              ignore(persist.save_audit_log(log))
+              println("Imported wallet: \{wallet.name}")
+              println("  Address: \{wallet.address}")
+              println("  Chain: \{chain}")
+            }
+            Err(e) => println("Error saving wallet: \{e}")
+          }
+        Err(e) => println("Error: \{e}")
+      }
+    }
     "list" => {
       let store = persist.load_wallet_store()
       let wallets = store.list_wallets()
@@ -113,7 +156,14 @@ fn handle_wallet(
       }
       let store = persist.load_wallet_store()
       match store.remove_wallet(name) {
-        Ok(_) => println("Deleted wallet: \{name}")
+        Ok(_) =>
+          match persist.remove_wallet(name) {
+            Ok(_) => println("Deleted wallet: \{name}")
+            Err(e) =>
+              println(
+                "Warning: Removed from store but failed to delete file: \{e}",
+              )
+          }
         Err(e) => println("Error: \{e}")
       }
     }
@@ -302,6 +352,29 @@ fn handle_session(
         }
       }
     }
+    "stats" => {
+      let wallet_name = get_flag(args, "--wallet", "")
+      let store = persist.load_session_store()
+      let sessions = store.list_sessions()
+      if wallet_name != "" {
+        let filtered : Array[@username/moonkey/storage.Session] = []
+        for s in sessions {
+          if s.wallet_name == wallet_name {
+            filtered.push(s)
+          }
+        }
+        let now = @moonbitlang/core/env.now()
+        let active = filtered.filter(fn(s) -> Bool { !s.is_expired(now) })
+        let expired = filtered.filter(fn(s) -> Bool { s.is_expired(now) })
+        println("Session Statistics for '\{wallet_name}':")
+        println("  Total sessions: \{filtered.length()}")
+        println("  Active: \{active.length()}")
+        println("  Expired: \{expired.length()}")
+      } else {
+        println("Session Statistics:")
+        println("  Total sessions: \{sessions.length()}")
+      }
+    }
     _ => println("Unknown session command: \{subcmd}")
   }
 }
@@ -347,7 +420,7 @@ fn extract_number(s : String) -> String {
 fn extract_unit(s : String) -> String {
   let num_len = extract_number(s).length()
   if num_len < s.length() {
-    substring(s, num_len, s.length())
+    @username/moonkey/storage.substring(s, num_len, s.length())
   } else {
     ""
   }
@@ -415,22 +488,6 @@ fn has_flag(args : Array[String], flag : String) -> Bool {
     }
   }
   false
-}
-
-///|
-fn substring(s : String, start : Int, end : Int) -> String {
-  let len = s.length()
-  let actual_start = if start < 0 { 0 } else { start }
-  let actual_end = if end > len { len } else { end }
-  if actual_start >= actual_end {
-    return ""
-  }
-  let mut result = ""
-  for i in actual_start..<actual_end {
-    let code = s[i].to_int()
-    result = result + Int::unsafe_to_char(code).to_string()
-  }
-  result
 }
 
 ///|
@@ -524,13 +581,36 @@ fn handle_audit(
   }
 
   let log = persist.load_audit_log()
+  let wallet_filter = get_flag(args, "--wallet", "")
+  let action_filter = get_flag(args, "--type", "")
   let entries = log.get_entries()
-  if entries.length() == 0 {
+  let mut filtered = entries
+  if wallet_filter != "" {
+    filtered = filtered.filter(fn(entry) -> Bool {
+      match entry.wallet {
+        Some(w) => w == wallet_filter
+        None => false
+      }
+    })
+  }
+  if action_filter != "" {
+    filtered = filtered.filter(fn(entry) -> Bool {
+      entry.action.has_prefix(action_filter)
+    })
+  }
+  let display_entries = filtered
+  if display_entries.length() == 0 {
     println("Audit Log:")
-    println("  (No entries yet)")
+    println("  (No entries found)")
+    if wallet_filter != "" || action_filter != "" {
+      println("  Filters: wallet=\{wallet_filter}, type=\{action_filter}")
+    }
   } else {
     println("Audit Log:")
-    for entry in entries {
+    if wallet_filter != "" || action_filter != "" {
+      println("  (Filtered: wallet=\{wallet_filter}, type=\{action_filter})")
+    }
+    for entry in display_entries {
       println("  [\{entry.timestamp}] \{entry.action}")
       match entry.wallet {
         Some(w) => println("    Wallet: \{w}")
@@ -571,6 +651,28 @@ fn generate_address() -> String {
     addr = "\{addr}\{hex_chars[idx]}"
   }
   addr
+}
+
+///|
+fn is_valid_eth_address(addr : String) -> Bool {
+  let len = addr.length()
+  if len != 42 {
+    return false
+  }
+  if len > 0 {
+    if addr[0].to_int() != 48 || addr[1].to_int() != 120 {
+      return false
+    }
+  }
+  for i in 2..<len {
+    let code = addr[i].to_int()
+    if !((code >= 48 && code <= 57) ||
+      (code >= 97 && code <= 102) ||
+      (code >= 65 && code <= 70)) {
+      return false
+    }
+  }
+  true
 }
 
 ///|
@@ -731,13 +833,16 @@ fn print_help() -> Unit {
   println("Usage:")
   println("  moonkey wallet create --name <name> [--chain <chain>]")
   println("  moonkey wallet list")
-  println("  moonkey wallet delete --name <name>")
+  println(
+    "  moonkey wallet import --name <name> --address <address> [--chain <chain>]",
+  )
   println(
     "  moonkey session create --wallet <name> --permissions <perms> [--expires <duration>]",
   )
   println("  moonkey session list [--all]")
   println("  moonkey session revoke --wallet <name> --session <id>")
   println("  moonkey session cleanup")
+  println("  moonkey session stats [--wallet <name>]")
   println("  moonkey agent connect --session <id>")
   println(
     "  moonkey agent call --session <id> --method <method> [--param <key=value>]",
