@@ -1,0 +1,9 @@
+import {
+  "username/moonkey/storage",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+}
+
+options(
+  "link": { "wasm": { "exports": [] } },
+)
