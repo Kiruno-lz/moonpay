@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/env",
+}
+
+options(
+  "native-stub": ["stub.c"],
+  targets: {
+    "secp256k1.mbt": ["native"],
+  },
+)

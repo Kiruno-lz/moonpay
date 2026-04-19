@@ -23,7 +23,7 @@ pub fn generate_address() -> String {
   let pubkey = derive_public_key(key)
 
   // Hash to get address (in production: Keccak256 then take last 20 bytes)
-  let addr_hash = keccak256(pubkey)
+  let addr_hash = keccak256_simulate(pubkey)
 
   // Take last 40 hex chars (20 bytes) for Ethereum address
   let addr = addr_hash.substring(40 - 20, 40)
@@ -85,7 +85,7 @@ fn derive_public_key(priv_key : UInt64) -> String {
 ///|
 /// Keccak256 hash simulation
 /// In production: use proper Keccak256 implementation
-fn keccak256(data : String) -> String {
+fn keccak256_simulate(data : String) -> String {
   let mut hash = 0x6D79UL // Starting hash value
   for i in 0..<data.length() {
     let char = data[i].to_int()

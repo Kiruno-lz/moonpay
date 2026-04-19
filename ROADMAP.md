@@ -236,6 +236,42 @@ moonkey audit verify --wallet <name>  # TODO
 ## Implementation Order
 
 ```
+Phase 1 (Foundation) - IN PROGRESS ~70%
+├── 1.1 Project Setup - DONE
+├── 1.2 Cryptography (stubs) - PARTIAL
+│   ├── secp256k1 signing (stub, FFI ready but not integrated)
+│   ├── keccak256 (simulated)
+│   └── address generation (using LCG - not secure)
+├── 1.3 Key Management - PARTIAL
+├── 1.4 Wallet Core - DONE
+├── 1.5 Storage - PARTIAL (stub)
+└── 1.6 Architecture Refactoring - DONE (Phase 1.5 completed)
+
+Phase 2 (Transactions) - NOT STARTED
+├── 2.1 Transaction Builder
+├── 2.2 Signing & Broadcast (secp256k1 stub)
+├── 2.3 Multi-chain
+└── 2.4 CLI Commands - PARTIAL (tx send is simulation)
+
+Phase 3 (Session Keys) - IN PROGRESS ~40%
+├── 3.1 Session Design - DONE
+├── 3.2 Permission Engine - PARTIAL
+├── 3.3 Session Management - PARTIAL
+├── 3.4 Agent Protocol - PARTIAL
+└── 3.5 CLI Commands - PARTIAL
+
+Phase 4 (Policy Engine) - NOT STARTED
+
+Phase 5 (Audit) - IN PROGRESS ~40%
+├── 5.1 Event Definition - DONE
+├── 5.2 Logger - DONE
+├── 5.3 Exporter
+└── 5.4 Verifier - PARTIAL
+
+Phase 6 (Polish) - NOT STARTED
+
+Phase 7 (Advanced) - NOT STARTED
+```
 Phase 1 (Foundation) - IN PROGRESS ~60%
 ├── 1.1 Project Setup - DONE
 ├── 1.2 Cryptography (stubs) - DONE
@@ -290,6 +326,11 @@ Phase 7 (Advanced) - NOT STARTED
    - Need to understand proper MoonBit error propagation pattern
    - `Result` vs `raise` vs `try-catch` syntax
 
+3. **native-stub Lexing Error**: 在 `cmd/crypto/moon.pkg` 中使用 `native-stub` 配置时会导致 lexing error
+   - 位置: position 81-82
+   - 影响: 无法在同一个包中同时使用 wasm 和 native stub
+   - 临时方案: 创建独立的 `cmd/crypto_native/` 包
+
 ### Technical Debt
 1. **Unused `self` warnings**: Several `Persistence` methods have unused `self` parameters
 2. **No unit tests**: No test coverage for storage or CLI modules
@@ -310,7 +351,7 @@ Phase 7 (Advanced) - NOT STARTED
 ### Phase 1 (Must have)
 - `moonbitlang/core` - 标准库 (available)
 - `moonbitlang/x` - Experimental packages (fs for file I/O)
-- C FFI: secp256k1 library (libsecp256k1) - TODO
+- C FFI: secp256k1 library - 已安装 via brew (`/opt/homebrew/lib/libsecp256k1.dylib`)
 - C FFI: ed25519 library (libsodium) - TODO
 - SQLite (via C FFI or pure MoonBit implementation) - Using JSON files instead
 
@@ -330,7 +371,8 @@ Phase 7 (Advanced) - NOT STARTED
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| C FFI complexity | High | 使用成熟的 C 库，预编译二进制 |
+| C FFI complexity | High | 使用成熟的 C 库，预编译二进制；已创建 stub.c 绑定 libsecp256k1 |
+| C FFI lexing issue | High | 使用独立包 `cmd/crypto_native` 隔离 native stub |
 | 密码学漏洞 | Critical | 外部审计，测试覆盖 |
 | 性能问题 | Medium | 性能测试，profiling |
 | 存储迁移 | Medium | 版本化 schema，迁移脚本 |
@@ -354,21 +396,77 @@ Each phase is complete when:
 
 ```
 moonkey/
-├── moon.mod.json              # Module config
+├── moon.mod.json              # Module config (preferred-target: "native")
 ├── moon.pkg                   # Root package (empty)
 ├── moonkey.mbt               # Library stub
-├── cmd/main/
-│   ├── moon.pkg             # Main package config
-│   └── main.mbt            # CLI entry point
+├── cmd/
+│   ├── main/
+│   │   ├── moon.pkg
+│   │   └── main.mbt         # CLI entry point (~100行)
+│   ├── wallet/
+│   │   ├── moon.pkg
+│   │   └── wallet.mbt       # handle_wallet
+│   ├── session/
+│   │   ├── moon.pkg
+│   │   └── session.mbt      # handle_session
+│   ├── tx/
+│   │   ├── moon.pkg
+│   │   └── tx.mbt           # handle_tx (stub)
+│   ├── crypto/
+│   │   ├── moon.pkg
+│   │   ├── address.mbt      # 地址生成 (keccak256_simulate)
+│   │   └── sign.mbt         # 签名 (stub)
+│   ├── crypto_native/       # secp256k1 FFI (native only, not integrated)
+│   │   ├── moon.mod.json
+│   │   ├── moon.pkg
+│   │   ├── stub.c           # C FFI bindings
+│   │   └── secp256k1.mbt    # FFI declarations
+│   ├── rpc/
+│   │   ├── moon.pkg
+│   │   └── eth_rpc.mbt      # JSON-RPC client (stub)
+│   ├── agent/
+│   │   ├── moon.pkg
+│   │   └── agent.mbt        # handle_agent
+│   ├── audit/
+│   │   ├── moon.pkg
+│   │   └── audit.mbt        # handle_audit
+│   └── utils/
+│       ├── moon.pkg
+│       └── parse.mbt        # 参数解析
 └── storage/
-    ├── moon.pkg            # Storage package config
-    ├── storage.mbt         # Types: Wallet, Session, Permission, AuditLog
-    └── persist.mbt         # Persistence layer (STUB - in-memory only)
+    ├── moon.pkg
+    ├── storage.mbt          # Types: Wallet, Session, Permission, AuditLog
+    └── persist.mbt          # Persistence layer (STUB - in-memory only)
 ```
 
 ---
 
 ## Changelog
+
+### v0.1.2 (2026-04-19)
+- **Phase 1.5 架构拆分完成**: 将单文件 main.mbt 拆分为多个子包
+  - `cmd/wallet/` - 钱包处理
+  - `cmd/session/` - Session处理
+  - `cmd/tx/` - 交易处理
+  - `cmd/crypto/` - 加密原语 (sign.mbt, address.mbt)
+  - `cmd/rpc/` - JSON-RPC客户端
+  - `cmd/agent/` - Agent协议
+  - `cmd/audit/` - 审计日志
+  - `cmd/utils/` - 通用工具
+
+- **secp256k1 FFI基础设施**: 创建 `cmd/crypto_native/` 包
+  - stub.c: C FFI 绑定 libsecp256k1
+  - secp256k1.mbt: FFI 声明 (native target only)
+  - 注意: 由于 moon.pkg 的 `native-stub` 配置存在 lexing 问题, 尚未完全集成
+
+- **密码学改进**:
+  - 修复 name collision: `keccak256` -> `keccak256_simulate`
+  - 实现 `sign_transaction`, `verify_signature`, `public_key_from_private` 接口
+  - 简化 sign.mbt 为 stub 实现, 预留真实签名接口
+
+- **moon.mod.json**: 添加 `preferred-target: "native"`
+
+- **测试**: 69/69 tests passed
 
 ### v0.1.1 (2026-04-17)
 - 实现 Phase 1.4: 完整钱包核心 (Wallet, Session, Permission, AuditEntry)
